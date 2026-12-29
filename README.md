@@ -20,6 +20,14 @@ Không gian làm việc cá nhân kết hợp việc cần làm, mục tiêu, th
 - **Sẵn sàng HTTPS & OAuth:** Hỗ trợ `PUBLIC_ORIGIN` nhiều nguồn (reverse proxy Caddy / Cloudflare Tunnel), header bảo mật HSTS, giới hạn tần suất theo IP, cấu hình sẵn `SPOTIFY_CLIENT_ID` / `GOOGLE_CLIENT_ID` công khai và nút **Sao chép** URI/origin 1 chạm.
 - **Sao lưu SQLite an toàn:** `VACUUM INTO` nguyên tử qua CLI và script `scripts/backup.sh` xoay vòng theo ngày.
 
+## Breathe Assistant V1
+
+Bấm nút **Trợ lý** ở góc dưới phải để xem việc hôm nay, việc quá hạn, lời nhắc đến giờ, lịch sắp tới và gợi ý thứ tự ưu tiên. Dùng mục **Lời nhắc mới** để chọn nội dung và giờ Việt Nam; có thể hoãn 5 hoặc 15 phút, đánh dấu đã xem, hoặc bỏ lời nhắc. Việc có ngày hoàn thành được nhắc lúc 09:00; lịch cá nhân được nhắc trước 10 phút. Công việc hoàn thành hoặc đổi ngày sẽ cập nhật lời nhắc.
+
+- GitHub Pages: dữ liệu lưu trên trình duyệt, không có tài khoản máy chủ. Hộp nhắc kiểm tra định kỳ khi tab mở và khi quay lại; hệ điều hành/trình duyệt có thể làm chậm tab nền. Chưa có Web Push khi đóng trang.
+- Máy chủ Node: lưu lời nhắc trong flow của tài khoản hiện tại qua cơ chế đồng bộ hiện hữu. Không có API key nào trong mã phía trình duyệt.
+- Chế độ trợ lý hiện tại dùng quy tắc xử lý dữ liệu, chưa gọi OpenCode. Google Calendar và Spotify giữ cách kết nối riêng. Các giai đoạn tiếp theo là API OpenCode phía máy chủ, bộ lập lịch chạy liên tục và thông báo nền.
+
 ## Chạy bản tài khoản riêng trên máy
 
 Yêu cầu Node.js 24 trở lên:
