@@ -8,6 +8,12 @@ const today="2026-12-30";
 const i=J.interpret("Anh muốn chạy được 5 km trong ba tháng",today);
 assert.equal(i.title,"Chạy được 5 km");assert.equal(i.due,"2027-03-30");
 assert.equal(J.interpret("Mai 8h mua sách",today),null);
+const mixed="Anh muốn đọc 12 cuốn sách trong ba tháng; mai 8h mua cuốn đầu tiên";
+assert.equal(J.interpret(mixed,today),null,"Leave compound input to the native editable batch");
+const batch=BreathePlanner.plan(mixed,{kind:"goal",today,areas:Array(10).fill("X"),goals:[],uid});
+assert.equal(batch.length,2);
+assert.deepEqual([batch[0].title,batch[0].kind,batch[0].due],["Đọc 12 cuốn sách","goal","2027-03-30"]);
+assert.deepEqual([batch[1].title,batch[1].date,batch[1].reminderTime,batch[1].goalId],["Mua cuốn đầu tiên","2026-12-31","08:00",batch[0].id]);
 const availability={days:[0,2,4],time:"07:00",minutes:25,sessions:2};
 const tasks=[{id:"busy1",title:"Họp",date:"2027-01-01",reminderTime:"07:00"}];
 const busy=[{start:Date.parse("2027-01-04T06:50:00+07:00"),end:Date.parse("2027-01-04T08:00:00+07:00")}];
@@ -25,7 +31,19 @@ const p=J.progress(loaded,loaded.goals[0],"2027-01-15");
 assert.equal(p.done.length,1);assert.ok(p.missed.length>0);
 const before=JSON.stringify(loaded);
 const repair=J.repair({state:loaded,goal:loaded.goals[0],today:"2027-01-15",busy});
-assert.ok(repair.moves.length>0);
+assert.equal(repair.moves.length,0,"Do not overload full weeks");
+assert.equal(repair.remaining,p.missed.length);
+assert.equal(repair.loads.length,0);
+const gap=JSON.parse(JSON.stringify(loaded));
+const unused=gap.tasks.find(t=>t.goalId===out.goal.id&&t.date>"2027-01-15"&&t.journeyWeek===4);
+assert.ok(unused);
+gap.tasks=gap.tasks.filter(t=>t.id!==unused.id);
+const catchup=J.repair({state:gap,goal:gap.goals[0],today:"2027-01-15",busy});
+assert.equal(catchup.moves.length,1,"Use only the one available weekly slot");
+assert.equal(catchup.remaining,p.missed.length-1);
+assert.deepEqual(catchup.loads,[{week:4,before:1,after:2,limit:2}]);
+assert.ok(catchup.moves.every(m=>m.date>"2027-01-15"&&m.date<=out.goal.due&&!gap.tasks.some(t=>t.date===m.date)));
+
 assert.equal(JSON.stringify(loaded),before);
 assert.ok(repair.moves.every(m=>m.date>"2027-01-15"&&m.date<=out.goal.due&&!loaded.tasks.some(t=>t.date===m.date)));
 assert.ok(!repair.moves.some(m=>m.id===loaded.tasks[1].id));
@@ -34,3 +52,4 @@ assert.equal(J.repair({state:loaded,goal:loaded.goals[0],today:"2027-04-01",busy
 assert.throws(()=>J.create({...i,start:today,availability:{days:[],time:"07:00"},tasks,busy,uid,area:"X"}));
 assert.throws(()=>J.create({...i,start:today,due:"bad",availability,tasks,busy,uid,area:"X"}));
 console.log("Journey interpretation, availability, collision checks, persistence, progress, safe rescheduling and invalid input: PASS");
+
