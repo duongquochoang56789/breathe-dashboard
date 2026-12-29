@@ -229,7 +229,7 @@ function bootWorkspace(){
  document.addEventListener("visibilitychange",nextDay);
  window.setInterval(nextDay,30000);
  if(typeof window.setInterval!=="function")return;
- setupTide()
+ setupTide();window.FlowMusic?.init()
 }
 let audioTide,trackInput,deepBox,nextSpotify=0,nextGoogle=0,readingS=false,readingG=false,localOn=false,trackName="",trackUrl="";
 function startOne(t){
@@ -243,9 +243,9 @@ function dayDock(){
  const sec=flow.log.filter(l=>l.day===localDay()).reduce((a,b)=>a+b.seconds,0);
  return `${state.profile?.version?`<button type="button" class="ps-rhythm" data-link="personal">${text(state.profile.priority==="study"?"Học tập":state.profile.priority==="create"?"Sáng tạo":state.profile.priority==="balance"?"Cân bằng":"Công việc")} · ${text(state.profile.focusTime)} · ${text(state.profile.focusMinutes)} phút ↗</button>`:""}<section class="day-dock" aria-label="Không gian cá nhân">
  <button data-link="reminders"><span>${plannerIcon("tasks")} Lịch sắp tới</span><b data-next>${text(nextHint())}</b></button>
- <button data-link="listen"><span>Âm nhạc</span><b data-tune>${text(trackName||player.title||"Chọn tệp nhạc")}</b></button>
+ <button data-link="listen"><span>Nhạc Flow</span><b data-tune>${text(trackName||player.title||"Chọn nguồn nhạc")}</b></button>
  <a href="#summary"><span>${plannerIcon("summary")} Hôm nay</span><b>${Math.floor(sec/60)} phút tập trung</b></a>
- <button data-link="setup" class="dock-settings" aria-label="Kết nối Spotify và Google Calendar">Kết nối</button></section>`
+ <button data-link="setup" class="dock-settings" aria-label="Kết nối Spotify và Google Calendar">Kết nối</button></section>${window.FlowMusic?.panel()||""}`
 }
 function tideLink(k,btn){
  if(k==="personal")return window.dispatchEvent(new Event("breathe-profile"));
@@ -256,6 +256,8 @@ function tideLink(k,btn){
   if(k==="one")flow.task=btn.dataset.id;
   return flowAction("start")
  }
+ if(k==="plan")return document.getElementById("ba-launch")?.click();
+ if(k==="listen"&&window.FlowMusic)return window.FlowMusic.show();
  if(k==="listen")return tideLink(trackUrl&&(!player.playing||localOn)?"local":sToken&&player.active?"toggle":"track");
 
  if(k==="reminders")return reminders();
@@ -270,14 +272,14 @@ function setupTide(){
  <div class="deep-ui"><div class="deep-top"><em>Breathe</em><button data-at="small">↙　Thu nhỏ</button></div>
  <div class="deep-center"><span id="deep-name"></span><div role="timer" id="deep-clock"></div>
  <div class="deep-buttons"><button data-at="reset" aria-label="Đặt lại">↺</button><button data-at="start" aria-label="Tạm dừng">Ⅱ</button><button aria-label="Kết thúc và lưu" data-at="save">■</button></div></div>
- <div class="deep-foot"><div class="deep-track">${disc()}<button data-at="listen"></button><button data-at="pick" aria-label="Chọn tệp nhạc">＋</button></div><button data-at="schedule"></button></div><div id="deep-notice" role="status" hidden></div></div>`;
+ <div class="deep-foot"><div class="deep-track">${disc()}<button data-at="listen"></button><button data-at="pick" aria-label="Nhạc Flow">♫</button></div><button data-at="schedule"></button></div><div id="deep-notice" role="status" hidden></div></div>`;
  audioTide=new Audio();trackInput=document.createElement("input");trackInput.type="file";trackInput.accept="audio/*";trackInput.hidden=true;document.body.append(trackInput);
  for(const ev of ["playing","waiting","pause","ended","error","emptied"])audioTide.addEventListener(ev,()=>{localOn=ev==="playing";paintTide()});
  trackInput.onchange=()=>{let f=trackInput.files[0];if(!f)return;audioTide.pause();if(trackUrl)URL.revokeObjectURL(trackUrl);trackName=f.name;trackUrl=URL.createObjectURL(f);audioTide.src=trackUrl;tideLink("local");trackInput.value=""};
  deepBox.onclick=e=>{const a=e.target.closest("button")?.dataset.at;if(!a)return;
  if(a==="small")return deepBox.close();
- if(a==="pick")return tideLink("track");
- if(a==="listen")return tideLink("listen");
+ if(a==="pick")return tideLink("listen");
+ if(a==="listen")return tideLink(localOn?"local":player.active&&sToken?"toggle":"listen");
  if(a==="schedule")return reminders();
  flowAction(a);if(a==="reset"&&flow.left===flow.minutes*60&&!flow.until)deepBox.close();paintTide()
  };
@@ -307,8 +309,11 @@ function paintTide(){
  document.body.classList.toggle("record-on",on);
  const hint=nextHint();
  for(const node of main.querySelectorAll("[data-next]"))if(node.textContent!==hint)node.textContent=hint;
- const tune=main.querySelector("[data-tune]"),name=trackUrl&&(!player.playing||localOn)?(localOn?"Ⅱ  ":"▶  ")+trackName:player.active?(player.playing?"Ⅱ  ":"▶  ")+player.title:"Chọn tệp nhạc";
- if(tune&&tune.textContent!==name)tune.textContent=name;
+ const tune=main.querySelector("[data-tune]"),name=trackUrl&&(!player.playing||localOn)?(localOn?"Ⅱ  ":"▶  ")+trackName:player.active?(player.playing?"Ⅱ  ":"▶  ")+player.title:"Nhạc Flow";
+ if(tune){
+  const label=trackUrl||player.active?name:window.FlowMusic?.prefs().name||"Chọn nguồn nhạc";
+  if(tune.textContent!==label)tune.textContent=label;
+ }
  const local=main.querySelector('[data-link="local"]');
  if(local){local.hidden=!trackUrl;local.textContent=(localOn?"Tạm dừng · ":"Phát · ")+trackName}
  if(!deepBox.open)return;
@@ -991,6 +996,7 @@ function installPersonalSpace(){
   let firstVisit=true;
   function welcome(){
     if(!ready()||!firstVisit||document.hidden)return;
+    if(document.getElementById("fm-panel")){firstVisit=false;return}
     if(state.profile?.version||state.tasks.length||state.goals.length||state.habits.length||state.vision.length||location.search.includes("state=")||route()!=="today"||flow.until){firstVisit=false;return}
     if(document.querySelector("dialog[open]"))return;
     const key="breathe.welcome.v3."+(hosted?currentUser.id:"guest");
