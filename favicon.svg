@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Breathe">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#c8eddd" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#173e33" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#173e33"/>
+  <rect width="128" height="128" rx="28" fill="url(#g)"/>
+  <circle cx="64" cy="64" r="40" fill="none" stroke="#c8eddd" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M64 26 C66.6 52.5 75.5 61.4 102 64 C75.5 66.6 66.6 75.5 64 102 C61.4 75.5 52.5 66.6 26 64 C52.5 61.4 61.4 52.5 64 26 Z" fill="#fffdf2"/>
+</svg>

@@ -1,0 +1,51 @@
+#accounts {width:min(500px,92vw);line-height:1.55}
+#accounts h3 {margin:19px 0 4px}
+#accounts .form {margin-top:12px;overflow-wrap:anywhere}
+.studio-grid {display:grid;grid-template-columns:1fr 1.09fr 1fr;gap:14px}
+.studio-grid>section,.studio-bottom>section,.session {display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.studio-grid .agenda {background:linear-gradient(155deg,#fffffff7,#fff2d6db)}
+.studio-grid .session,.trio .session.card {background:linear-gradient(145deg,#244a39,#315944 57%,#49785b);color:#f6ffed}
+.studio-grid small,.studio-bottom small,.session small {font:500 11px/1.5 var(--sans);letter-spacing:.135em}
+#vn-time {font:400 clamp(54px,5.6vw,84px)/1.1 var(--serif);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.studio-grid h3,.studio-bottom h2 {margin:0}
+.studio-grid .quiet,.studio-bottom .quiet {font-size:13px}
+.studio-bottom {margin:14px 0}
+.sound.card {background:linear-gradient(152deg,#fffc,#e6e5f5eb)}
+.sound .vinyl {width:109px;margin:4px auto;animation-play-state:paused;transition:box-shadow .32s}
+.sound.on .vinyl {animation-play-state:running;box-shadow:0 0 0 6px #ffffff9e,0 10px 20px #30573e3a}
+.sound h3,.sound p{text-align:center}
+.sound p,.agenda p {font-size:14px}
+.session .timer-face{border-radius:50%;position:relative;display:grid;place-items:center;aspect-ratio:1;width:132px;margin:auto;background:#fff1}
+.timer-face::before{content:"";position:absolute;inset:0;background:conic-gradient(#ebf8c8 var(--pct),#ffffff38 0);border-radius:inherit;mask:radial-gradient(farthest-side,transparent calc(100% - 4px),black calc(100% - 3px))}
+#focus-clock {font:400 43px/1 var(--serif);font-variant-numeric:tabular-nums}
+.session .choices {justify-content:center;gap:6px;flex-wrap:wrap}
+#main .session .btn[aria-pressed=true],#main .session .btn.primary {background:#eaf4cd!important;color:#183a27;border-color:transparent}
+#main .session .btn:not(.primary):not([aria-pressed=true]) {color:white;background:#ffffff16;border-color:#ffffff42}
+.session .btn:disabled {cursor:default;opacity:.64}
+.session select {width:100%;min-width:0;background:#fffffff0;border:none;border-radius:12px;min-height:40px;font:400 13px var(--sans);color:#294937}
+.status-text {font-size:12px}
+.flow-actions {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:5px}
+.flow-actions .btn {min-height:40px;flex:auto;white-space:normal}
+.studio-bottom .bars {min-height:92px}
+#session-pin:not([hidden]){display:inline-block;color:white;background:#335941;border-radius:22px;padding:5px 13px;font-size:14px;letter-spacing:.02em}
+.byline {flex-wrap:wrap}
+.studio-grid>.card {min-width:0}
+.studio-grid .sound .vinyl,.session .timer-face {flex-shrink:0}
+#main.is-entering .studio-grid>.card {animation:studio-arrive .52s cubic-bezier(.2,.8,.2,1) both}
+#main.is-entering .studio-grid>.card:nth-child(2){animation-delay:65ms}
+#main.is-entering .studio-grid>.card:nth-child(3){animation-delay:130ms}
+@keyframes studio-arrive{from{opacity:0;translate:0 13px}}
+.dot-row {min-height:30px}
+.dot-row .check {position:relative}
+.dot-row .check:after {content:"";position:absolute;inset:-5px}
+#main .chapter h2 {overflow-wrap:anywhere}
+#main .chapter {flex-wrap:wrap}
+@media(max-width:910px){.studio-grid{grid-template-columns:1fr 1fr}.studio-grid .session{grid-area:1/2/3/3}.studio-grid .sound .vinyl {width:84px}}
+@media(max-width:680px){.studio-grid{grid-template-columns:minmax(0,1fr)}.studio-grid .session{grid-area:auto}.studio-grid>.card{padding:20px}#main .chapter h2{flex:1 1 185px;font-size:29px}#main .chapter .line {display:none}.dot-row {grid-template-columns:minmax(0,1fr) repeat(7,21px);gap:4px}.dot-row .check{width:17px;height:17px}.flow-actions .btn,.session .choices .btn{min-height:44px}.session .choices .btn{min-width:55px}}
+@media(prefers-reduced-motion:reduce){#main.is-entering .studio-grid>.card{animation:none}}
+
+.nct-fav {display:grid;gap:3px;padding:11px 16px;background:#ffffffb8;border:1px solid white;border-radius:14px;transition:translate .18s,background .2s}
+.nct-fav:hover,.nct-fav:focus-visible {translate:0 -2px;background:#fff}
+.nct-fav b {font-size:14px;font-weight:500}
+.nct-fav span {font-size:12px;color:#51685b}
+#accounts .notice {margin-top:15px}
