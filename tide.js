@@ -229,7 +229,7 @@ function bootWorkspace(){
  document.addEventListener("visibilitychange",nextDay);
  window.setInterval(nextDay,30000);
  if(typeof window.setInterval!=="function")return;
- setupTide();window.FlowMusic?.init()
+ setupTide();window.Soundscape?.init();window.FlowMusic?.init()
 }
 let audioTide,trackInput,deepBox,nextSpotify=0,nextGoogle=0,readingS=false,readingG=false,localOn=false,trackName="",trackUrl="";
 function startOne(t){
@@ -269,7 +269,7 @@ function tideLink(k,btn){
 function setupTide(){
  deepBox=document.getElementById("deep");
  deepBox.innerHTML=`<div class="bt-sea" aria-hidden="true"><canvas></canvas></div>
- <div class="deep-ui"><div class="deep-top"><em>Breathe</em><a class="fm-recent" target="_blank" rel="noopener noreferrer" href="https://www.nhaccuatui.com/me/recently-played">Nghe gần đây ↗</a><button data-at="small">↙　Thu nhỏ</button></div>
+ <div class="deep-ui"><div class="deep-top"><em>Breathe</em><button data-mix="mix">Không gian</button><button data-at="small">↙　Thu nhỏ</button></div>
  <div class="deep-center"><span id="deep-name"></span><div role="timer" id="deep-clock"></div>
  <div class="deep-buttons"><button data-at="reset" aria-label="Đặt lại">↺</button><button data-at="start" aria-label="Tạm dừng">Ⅱ</button><button aria-label="Kết thúc và lưu" data-at="save">■</button></div></div>
  <div class="deep-foot"><div class="deep-track">${disc()}<button data-at="listen"></button><button data-at="pick" aria-label="Nhạc Flow">♫</button></div><button data-at="schedule"></button></div><div id="deep-notice" role="status" hidden></div></div>`;
@@ -305,20 +305,21 @@ function tideEvents(){
 }
 function paintTide(){
  if(!deepBox)return;
+ if(window.Soundscape?.active())window.Soundscape.volume();
  const on=!!(localOn||player.playing);
  document.body.classList.toggle("record-on",on);
  const hint=nextHint();
  for(const node of main.querySelectorAll("[data-next]"))if(node.textContent!==hint)node.textContent=hint;
  const tune=main.querySelector("[data-tune]"),name=trackUrl&&(!player.playing||localOn)?(localOn?"Ⅱ  ":"▶  ")+trackName:player.active?(player.playing?"Ⅱ  ":"▶  ")+player.title:"Nhạc Flow";
  if(tune){
-  const label=trackUrl||player.active?name:window.FlowMusic?.prefs().name.split(" · ")[0]||"Chọn nguồn nhạc";
+  const label=trackUrl||player.active?name:"NhacCuaTui";
   if(tune.textContent!==label)tune.textContent=label;
  }
  const local=main.querySelector('[data-link="local"]');
  if(local){local.hidden=!trackUrl;local.textContent=(localOn?"Tạm dừng · ":"Phát · ")+trackName}
  if(!deepBox.open)return;
  const get=q=>deepBox.querySelector(q);
- get("#deep-name").textContent=state.tasks.find(t=>t.id===flow.task)?.title||"Tập trung tự do";
+ get("#deep-name").textContent=state.tasks.find(t=>t.id===flow.task)?.title||window.Soundscape?.goal()||"Tập trung tự do";
  get("#deep-clock").textContent=lengthText(leftAt());
  const run=get('[data-at="start"]');run.textContent=flow.until?"Ⅱ":"▶";run.setAttribute("aria-label",flow.until?"Tạm dừng":"Tiếp tục");
  get('[data-at="listen"]').textContent=name;
@@ -350,7 +351,7 @@ function reminders(){
 
 function installSea(root){
 const reduce=matchMedia("(prefers-reduced-motion: reduce)"),sea=root.querySelector('.bt-sea'),canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d'),bg=new Image();let visible=true,prevFrame=-1e4,frame=0,ripple=null;
-function seaFrame(ts){frame=0;if(!root.open||!visible||document.hidden||!bg.naturalWidth||!ctx)return;
+function seaFrame(ts){frame=0;if(root.dataset.scene&&root.dataset.scene!=="shore")return;if(!root.open||!visible||document.hidden||!bg.naturalWidth||!ctx)return;
 if(ts-prevFrame<48&&!reduce.matches){frame=requestAnimationFrame(seaFrame);return}
 prevFrame=ts;const w=Math.min(1240,Math.ceil(root.clientWidth*1.45)),h=Math.min(1400,Math.ceil(root.clientHeight*1.45));if(!w||!h)return;
 if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -366,6 +367,7 @@ ctx.drawImage(bg,sx+a,sy+b,(stride+.5)/zoom,(stride+.5)/zoom,x,y,stride+.5,strid
 }}
 frame=requestAnimationFrame(seaFrame)}
 function wake(){if(!frame)frame=requestAnimationFrame(seaFrame)}
+new MutationObserver(wake).observe(root,{attributes:true,attributeFilter:["data-scene","open"]});
 root.addEventListener('pointerdown',e=>{let r=root.getBoundingClientRect();ripple={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,t:performance.now()}})
 if('IntersectionObserver' in window)new IntersectionObserver(a=>{visible=a[0].isIntersecting;wake()}).observe(root);
 if('ResizeObserver' in window)new ResizeObserver(wake).observe(root);
@@ -996,7 +998,7 @@ function installPersonalSpace(){
   let firstVisit=true;
   function welcome(){
     if(!ready()||!firstVisit||document.hidden)return;
-    if(document.getElementById("fm-panel")){firstVisit=false;return}
+    if(document.getElementById("mix-box")?.open){firstVisit=false;return}
     if(state.profile?.version||state.tasks.length||state.goals.length||state.habits.length||state.vision.length||location.search.includes("state=")||route()!=="today"||flow.until){firstVisit=false;return}
     if(document.querySelector("dialog[open]"))return;
     const key="breathe.welcome.v3."+(hosted?currentUser.id:"guest");
