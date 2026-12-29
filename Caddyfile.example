@@ -1,0 +1,14 @@
+# Thay breathe.example.com bằng tên miền thật đã trỏ DNS về máy chủ.
+breathe.example.com {
+    encode gzip zstd
+
+    request_body {
+        max_size 12MB
+    }
+
+    reverse_proxy 127.0.0.1:4173 {
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote_host}
+    }
+}

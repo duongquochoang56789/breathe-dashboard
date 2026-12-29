@@ -1,21 +1,52 @@
 "use strict";
 // The account session stays in this tab's memory. Only public client identifiers are persisted.
 let sToken="",gToken="",player={},authGeneration=0;
+let serverConfig={spotifyClientId:"",googleClientId:""},configLoaded=false;
+const isHostedEnv=()=>document.documentElement.dataset?.server==="yes";
 const hostOK=()=>location.protocol==="https:"||(location.protocol==="http:"&&["127.0.0.1","[::1]"].includes(location.hostname));
 const redirect=()=>location.origin+location.pathname;
-function publicId(service){try{return localStorage.getItem("breathe.id."+(currentUser?.id||"local")+"."+service)||""}catch{return ""}}
-function setupAccounts(){
+async function loadServerConfig(){
+ if(!isHostedEnv()||configLoaded)return serverConfig;
+ try{
+  const resp=await fetch("/api/config",{cache:"no-store"});
+  if(resp.ok){
+   const data=await resp.json();
+   serverConfig={spotifyClientId:String(data.spotifyClientId||""),googleClientId:String(data.googleClientId||"")};
+  }
+ }catch{}
+ configLoaded=true;
+ return serverConfig;
+}
+if(isHostedEnv())void loadServerConfig();
+function publicId(service){
+ try{
+  const saved=localStorage.getItem("breathe.id."+(currentUser?.id||"local")+"."+service)||"";
+  if(saved)return saved;
+ }catch{}
+ return service==="spotify"?serverConfig.spotifyClientId:service==="google"?serverConfig.googleClientId:"";
+}
+function copyTextValue(val,label){
+ if(navigator.clipboard?.writeText){
+  navigator.clipboard.writeText(val).then(()=>alertToast("Đã sao chép "+label+"."),()=>alertToast("Không sao chép được."));
+ }else{alertToast("Hãy bôi đen và sao chép thủ công.")}
+}
+async function setupAccounts(){
+ await loadServerConfig();
  const dlg=document.getElementById("accounts");
+ const spotifyRedirect=redirect();
+ const googleOrigin=location.origin;
  dlg.innerHTML=`<form method="dialog" class="row"><h2 id="account-title">Tài khoản</h2><button class="btn">Đóng</button></form>
  <h3>Spotify</h3><p>${sToken?"Đã cấp quyền trong thẻ này.":"Chưa liên kết với bản web."} Điều khiển thiết bị đang mở Spotify.</p>
  <h3>Google Calendar</h3><p>${gToken?"Đã cấp quyền trong thẻ này.":"Chưa có đồng bộ trực tiếp."} Chỉ đọc thời gian bận của lịch chính. Không lấy nội dung cuộc hẹn.</p>
  ${hostOK()?`<form id="config" class="form"><label>Spotify Client ID<input name="spotify" value="${text(publicId('spotify'))}" pattern="[a-zA-Z0-9]{32}"></label>
  <label>Google OAuth Client ID<input name="google" value="${text(publicId('google'))}" pattern="[a-zA-Z0-9.\\-]+[.]apps[.]googleusercontent[.]com"></label>
- <p class="quiet">Địa chỉ trả về Spotify · ${text(redirect())}<br>Nguồn JavaScript Google · ${text(location.origin)}</p>
+ <p class="quiet">Địa chỉ trả về Spotify · <code>${text(spotifyRedirect)}</code> <button type="button" class="btn" id="copy-spotify-uri">Sao chép</button><br>Nguồn JavaScript Google · <code>${text(googleOrigin)}</code> <button type="button" class="btn" id="copy-google-origin">Sao chép</button></p>
  <p>Chỉ nhập mã ứng dụng công khai. Lưu rồi chọn Kết nối ở thẻ tương ứng.</p><button class="btn primary">Lưu cấu hình</button></form>`:
  '<p class="notice">File ngoại tuyến chỉ mở được từng dịch vụ. Đăng nhập trực tiếp cần bản web đã đăng ký địa chỉ với Google và Spotify.</p>'}
  <div class="flow-actions"><a class="btn" rel="noopener noreferrer" target="_blank" href="https://open.spotify.com/">Mở Spotify ↗</a><a class="btn" rel="noopener noreferrer" target="_blank" href="https://calendar.google.com/">Mở lịch ↗</a>
  ${sToken||gToken?'<button class="btn" id="forget-session">Ngắt cả hai trong thẻ này</button>':""}</div>`;
+ dlg.querySelector("#copy-spotify-uri")?.addEventListener("click",()=>copyTextValue(spotifyRedirect,"địa chỉ Spotify"));
+ dlg.querySelector("#copy-google-origin")?.addEventListener("click",()=>copyTextValue(googleOrigin,"nguồn Google"));
  const form=dlg.querySelector("#config");
  if(form)form.onsubmit=e=>{e.preventDefault();try{
   for(const [k,v] of new FormData(form))localStorage.setItem("breathe.id."+(currentUser?.id||"local")+"."+k,v.trim());

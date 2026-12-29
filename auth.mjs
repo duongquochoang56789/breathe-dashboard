@@ -1,8 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 const COOKIE_NAME = 'breathe_session';
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 60 * 60 * 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -94,8 +97,8 @@ function usernameKeyFor(username) {
   return username.normalize('NFKC').toLowerCase();
 }
 
-function loginLimitKeyFor(username) {
-  return hashToken(`login\n${usernameKeyFor(username)}`);
+function loginLimitKeyFor(username, scope = 'login') {
+  return hashToken(`${scope}\n${usernameKeyFor(username)}`);
 }
 
 function parseStoredData(value) {
@@ -205,6 +208,14 @@ export function createStore(dbPath = ':memory:') {
       window_start INTEGER NOT NULL,
       blocked_until INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS password_resets_user_idx ON password_resets(user_id);
   `);
 
   const dummySalt = randomBytes(SALT_BYTES);
@@ -230,6 +241,78 @@ export function createStore(dbPath = ':memory:') {
     db.prepare('INSERT INTO invites (token_hash, expires_at, created_at) VALUES (?, ?, ?)')
       .run(hashToken(token), now + INVITE_TTL_MS, now);
     return token;
+  }
+
+  function createResetToken(username) {
+    if (typeof username !== 'string' || !username.trim()) {
+      throw new Error('Tên đăng nhập không hợp lệ.');
+    }
+    const user = db.prepare('SELECT id, username FROM users WHERE username_key = ?')
+      .get(usernameKeyFor(username.trim()));
+    if (!user) {
+      throw new Error(`Không tìm thấy tài khoản "${username}".`);
+    }
+    const token = randomBytes(INVITE_TOKEN_BYTES).toString('base64url');
+    const now = Date.now();
+    const expiresAt = now + RESET_TTL_MS;
+    db.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+      .run(hashToken(token), user.id, expiresAt, now);
+    return { token, username: user.username, expiresAt };
+  }
+
+  function revokeUser(username, { deleteAccount = false } = {}) {
+    if (typeof username !== 'string' || !username.trim()) {
+      throw new Error('Tên đăng nhập không hợp lệ.');
+    }
+    const user = db.prepare('SELECT id, username FROM users WHERE username_key = ?')
+      .get(usernameKeyFor(username.trim()));
+    if (!user) {
+      throw new Error(`Không tìm thấy tài khoản "${username}".`);
+    }
+    return inTransaction(() => {
+      const sessionsRevoked = Number(db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id).changes);
+      const resetsRevoked = Number(db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(user.id).changes);
+      let deleted = false;
+      if (deleteAccount) {
+        deleted = Number(db.prepare('DELETE FROM users WHERE id = ?').run(user.id).changes) === 1;
+      }
+      return { username: user.username, sessionsRevoked, resetsRevoked, deleted };
+    });
+  }
+
+  function listUsers() {
+    const now = Date.now();
+    return db.prepare(`
+      SELECT u.id, u.username, u.revision, u.created_at,
+        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions
+      FROM users u
+      ORDER BY u.created_at ASC
+    `).all(now).map(row => ({
+      id: row.id,
+      username: row.username,
+      revision: row.revision,
+      created_at: row.created_at,
+      active_sessions: Number(row.active_sessions)
+    }));
+  }
+
+  function backup(destPath) {
+    if (typeof destPath !== 'string' || !destPath.trim()) {
+      throw new Error('Đường dẫn sao lưu không hợp lệ.');
+    }
+    const target = resolve(destPath.trim());
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    const tmpPath = `${target}.tmp-${process.pid}-${Date.now()}`;
+    const escaped = tmpPath.replaceAll("'", "''");
+    try {
+      db.exec(`VACUUM INTO '${escaped}'`);
+      chmodSync(tmpPath, 0o600);
+      renameSync(tmpPath, target);
+      return target;
+    } catch (error) {
+      try { rmSync(tmpPath, { force: true }); } catch {}
+      throw error;
+    }
   }
 
   function authenticate(request) {
@@ -411,19 +494,156 @@ export function createStore(dbPath = ':memory:') {
       return errorResponse(400, 'Dữ liệu gửi lên không hợp lệ.');
     }
 
-    const current = db.prepare('SELECT revision FROM users WHERE id = ?').get(session.id);
+    const current = db.prepare('SELECT revision, data_json FROM users WHERE id = ?').get(session.id);
     if (!current) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
     if (body.revision !== current.revision) {
-      return errorResponse(409, 'Dữ liệu đã thay đổi. Vui lòng tải lại.');
+      return jsonResponse({
+        error: 'Dữ liệu đã thay đổi. Đang đồng bộ lại.',
+        revision: current.revision,
+        data: parseStoredData(current.data_json)
+      }, 409);
     }
 
     const nextRevision = current.revision + 1;
     const saved = db.prepare('UPDATE users SET data_json = ?, revision = ? WHERE id = ? AND revision = ?')
       .run(snapshot, nextRevision, session.id, body.revision);
     if (Number(saved.changes) !== 1) {
-      return errorResponse(409, 'Dữ liệu đã thay đổi. Vui lòng tải lại.');
+      const latest = db.prepare('SELECT revision, data_json FROM users WHERE id = ?').get(session.id);
+      if (!latest) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
+      return jsonResponse({
+        error: 'Dữ liệu đã thay đổi. Đang đồng bộ lại.',
+        revision: latest.revision,
+        data: parseStoredData(latest.data_json)
+      }, 409);
     }
     return jsonResponse({ revision: nextRevision });
+  }
+
+  async function resetPassword(request) {
+    const body = await readJsonBody(request);
+    if (!isRecord(body) || typeof body.username !== 'string' || typeof body.token !== 'string' || typeof body.newPassword !== 'string') {
+      return errorResponse(400, 'Dữ liệu gửi lên không hợp lệ.');
+    }
+    if (!body.username.trim() || !body.token.trim()) {
+      return errorResponse(400, 'Tên đăng nhập và mã đặt lại là bắt buộc.');
+    }
+    const passwordProblem = validatePassword(body.newPassword);
+    if (passwordProblem) return errorResponse(400, passwordProblem);
+
+    const now = Date.now();
+    const resetLimitKey = loginLimitKeyFor(body.username, 'reset');
+    const limit = db.prepare('SELECT blocked_until FROM login_limits WHERE limit_key = ?').get(resetLimitKey);
+    if (limit && limit.blocked_until > now) {
+      const retryAfter = Math.max(1, Math.ceil((limit.blocked_until - now) / 1000));
+      return errorResponse(429, 'Quá nhiều lần thử đặt lại mật khẩu. Vui lòng thử lại sau.', {
+        'retry-after': String(retryAfter)
+      });
+    }
+
+    const user = db.prepare('SELECT id, username, revision, data_json FROM users WHERE username_key = ?')
+      .get(usernameKeyFor(body.username));
+    const tokenHash = hashToken(body.token.trim());
+    const resetRow = user
+      ? db.prepare('SELECT user_id, used_at, expires_at FROM password_resets WHERE token_hash = ?').get(tokenHash)
+      : null;
+
+    if (!user || !resetRow || resetRow.user_id !== user.id || resetRow.used_at !== null || resetRow.expires_at <= now) {
+      recordLoginFailure(resetLimitKey, Date.now());
+      return errorResponse(400, 'Mã đặt lại không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const { salt, hash } = await hashPassword(body.newPassword);
+    const sessionToken = randomBytes(SESSION_TOKEN_BYTES).toString('base64url');
+    try {
+      inTransaction(() => {
+        const at = Date.now();
+        const consumed = db.prepare('UPDATE password_resets SET used_at = ? WHERE token_hash = ? AND user_id = ? AND used_at IS NULL AND expires_at > ?')
+          .run(at, tokenHash, user.id, at);
+        if (Number(consumed.changes) !== 1) throw new RegistrationError('RESET');
+        db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?')
+          .run(salt, hash, user.id);
+        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+        db.prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL').run(user.id);
+        db.prepare('DELETE FROM login_limits WHERE limit_key IN (?, ?)')
+          .run(resetLimitKey, loginLimitKeyFor(user.username, 'login'));
+        db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+          .run(hashToken(sessionToken), user.id, at + SESSION_TTL_MS, at);
+      });
+    } catch (error) {
+      if (error instanceof RegistrationError && error.code === 'RESET') {
+        recordLoginFailure(resetLimitKey, Date.now());
+        return errorResponse(400, 'Mã đặt lại không hợp lệ hoặc đã hết hạn.');
+      }
+      throw error;
+    }
+
+    return jsonResponse(accountFromRow(user), 200, {
+      'set-cookie': sessionCookie(sessionToken, request)
+    });
+  }
+
+  async function changePassword(request) {
+    const session = authenticate(request);
+    if (!session) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
+    if (request.headers.get('x-breathe-user') !== session.id) {
+      return errorResponse(403, 'Phiên đăng nhập không khớp với người dùng.');
+    }
+
+    const body = await readJsonBody(request);
+    if (!isRecord(body) || typeof body.currentPassword !== 'string' || typeof body.newPassword !== 'string') {
+      return errorResponse(400, 'Dữ liệu gửi lên không hợp lệ.');
+    }
+    if (!body.currentPassword) {
+      return errorResponse(400, 'Mật khẩu hiện tại là bắt buộc.');
+    }
+    const passwordProblem = validatePassword(body.newPassword);
+    if (passwordProblem) return errorResponse(400, passwordProblem);
+
+    const user = db.prepare('SELECT id, password_salt, password_hash FROM users WHERE id = ?').get(session.id);
+    if (!user) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
+    const valid = await verifyPassword(body.currentPassword, user.password_salt, user.password_hash);
+    if (!valid) return errorResponse(401, 'Mật khẩu hiện tại không đúng.');
+
+    const { salt, hash } = await hashPassword(body.newPassword);
+    const nextSessionToken = randomBytes(SESSION_TOKEN_BYTES).toString('base64url');
+    inTransaction(() => {
+      const at = Date.now();
+      db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?')
+        .run(salt, hash, session.id);
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(session.id);
+      db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+        .run(hashToken(nextSessionToken), session.id, at + SESSION_TTL_MS, at);
+    });
+
+    return jsonResponse({ ok: true }, 200, {
+      'set-cookie': sessionCookie(nextSessionToken, request)
+    });
+  }
+
+  function logoutAll(request) {
+    const session = authenticate(request);
+    if (!session) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
+    if (request.headers.get('x-breathe-user') !== session.id) {
+      return errorResponse(403, 'Phiên đăng nhập không khớp với người dùng.');
+    }
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(session.id);
+    return jsonResponse({ ok: true }, 200, {
+      'set-cookie': expiredSessionCookie(request)
+    });
+  }
+
+  function exportData(request) {
+    const session = authenticate(request);
+    if (!session) return errorResponse(401, 'Bạn cần đăng nhập để tiếp tục.');
+    const safeName = String(session.username).replace(/[^a-zA-Z0-9_-]/g, '_') || 'user';
+    return jsonResponse({
+      exportedAt: new Date().toISOString(),
+      username: session.username,
+      revision: session.revision,
+      data: parseStoredData(session.data_json)
+    }, 200, {
+      'content-disposition': `attachment; filename="breathe-backup-${safeName}.json"`
+    });
   }
 
   function logout(request) {
@@ -441,6 +661,10 @@ export function createStore(dbPath = ':memory:') {
       const { pathname } = new URL(request.url);
       const method = request.method.toUpperCase();
 
+      if (pathname === '/api/health') {
+        if (method !== 'GET') return methodNotAllowed('GET');
+        return jsonResponse({ ok: true, status: 'healthy' });
+      }
       if (pathname === '/api/register') {
         if (method !== 'POST') return methodNotAllowed('POST');
         return await register(request);
@@ -448,6 +672,14 @@ export function createStore(dbPath = ':memory:') {
       if (pathname === '/api/login') {
         if (method !== 'POST') return methodNotAllowed('POST');
         return await login(request);
+      }
+      if (pathname === '/api/reset-password') {
+        if (method !== 'POST') return methodNotAllowed('POST');
+        return await resetPassword(request);
+      }
+      if (pathname === '/api/change-password') {
+        if (method !== 'POST') return methodNotAllowed('POST');
+        return await changePassword(request);
       }
       if (pathname === '/api/me') {
         if (method !== 'GET') return methodNotAllowed('GET');
@@ -457,9 +689,17 @@ export function createStore(dbPath = ':memory:') {
         if (method !== 'PUT') return methodNotAllowed('PUT');
         return await saveData(request);
       }
+      if (pathname === '/api/export') {
+        if (method !== 'GET') return methodNotAllowed('GET');
+        return exportData(request);
+      }
       if (pathname === '/api/logout') {
         if (method !== 'POST') return methodNotAllowed('POST');
         return logout(request);
+      }
+      if (pathname === '/api/logout-all') {
+        if (method !== 'POST') return methodNotAllowed('POST');
+        return logoutAll(request);
       }
       return errorResponse(404, 'Không tìm thấy.');
     } catch {
@@ -473,5 +713,5 @@ export function createStore(dbPath = ':memory:') {
     db.close();
   }
 
-  return { handle, invite, close };
+  return { handle, invite, createResetToken, revokeUser, listUsers, backup, close };
 }

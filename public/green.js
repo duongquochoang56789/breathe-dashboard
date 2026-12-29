@@ -326,11 +326,26 @@ function dashboardScreen() {
 }
 function settings() {
   const settingsDialog=document.getElementById("preferences");
+  const accountSection=hosted?`<hr style="border:none;border-top:1px solid #d8e3d9;margin:14px 0">
+  <h3>Tài khoản &amp; Sao lưu</h3>
+  <details style="margin:8px 0">
+    <summary style="cursor:pointer;font-weight:500">Đổi mật khẩu</summary>
+    <div id="pw-change-box" class="sheet-fields" style="margin-top:8px">
+      <label>Mật khẩu hiện tại<input type="password" id="pw-current" autocomplete="current-password"></label>
+      <label>Mật khẩu mới (12–128 ký tự)<input type="password" id="pw-new" minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <p class="form-error" id="pw-msg" role="alert"></p>
+      <button type="button" class="btn" id="pw-submit">Cập nhật mật khẩu</button>
+    </div>
+  </details>
+  <div class="flow-actions">
+    <button type="button" class="btn" id="export-backup">Tải bản sao lưu (.json)</button>
+    <button type="button" class="btn danger" id="logout-all-btn">Đăng xuất mọi thiết bị</button>
+  </div>`:"";
   settingsDialog.innerHTML=`<div class="row"><h2 id="settings-title">Thiết lập</h2>${button("Đóng","close-settings")}</div>
   <form class="form"><div class="sheet-fields">${field("Tên hiển thị","displayName",state.displayName||"")}${field("Chủ đề năm","theme",state.theme||"Bình yên")}${field("Lời nhắc mỗi ngày","motto",state.motto||"Mỗi ngày một chút, theo cách của mình.")}
   <label>Thư gửi mình<textarea rows="4" maxlength="2000" name="letter">${text(state.letter)}</textarea></label>
   <label><span><input type="checkbox" name="intro" ${state.intro===false?"":"checked"}> Phát intro khi mở trang chủ</span></label>
-  <small>${hosted?"Lưu riêng theo ID trên máy chủ.":"Dữ liệu lưu trong trình duyệt này."}</small></div><div class="tools"><button class="btn primary">Lưu thiết lập</button></div></form>`;
+  <small>${hosted?"Lưu riêng theo ID trên máy chủ.":"Dữ liệu lưu trong trình duyệt này."}</small>${accountSection}</div><div class="tools"><button class="btn primary">Lưu thiết lập</button></div></form>`;
   settingsDialog.querySelector("form").onsubmit=event=>{
     event.preventDefault();
     const data=new FormData(event.target);
@@ -339,6 +354,40 @@ function settings() {
       next.intro=data.has("intro");
     })) settingsDialog.close();
   };
+  if(hosted){
+    settingsDialog.querySelector("#pw-submit")?.addEventListener("click",async()=>{
+      const cur=settingsDialog.querySelector("#pw-current").value;
+      const nextPw=settingsDialog.querySelector("#pw-new").value;
+      const msg=settingsDialog.querySelector("#pw-msg");
+      const btn=settingsDialog.querySelector("#pw-submit");
+      msg.textContent="";
+      if(!cur||nextPw.length<12){msg.textContent="Nhập mật khẩu hiện tại và mật khẩu mới ít nhất 12 ký tự.";return}
+      btn.disabled=true;
+      try{
+        await api("change-password",{currentPassword:cur,newPassword:nextPw});
+        settingsDialog.querySelector("#pw-current").value="";
+        settingsDialog.querySelector("#pw-new").value="";
+        alertToast("Đã đổi mật khẩu và đăng xuất các thiết bị khác.");
+      }catch(ex){msg.textContent=ex.message}
+      finally{btn.disabled=false}
+    });
+    settingsDialog.querySelector("#export-backup")?.addEventListener("click",async()=>{
+      try{
+        const resp=await fetch("/api/export",{cache:"no-store"});
+        if(!resp.ok)throw Error("Không tải được bản sao lưu.");
+        const blob=await resp.blob();
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement("a");
+        a.href=url;a.download=`breathe-backup-${currentUser?.username||"user"}.json`;
+        a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        alertToast("Đã tải bản sao lưu JSON.");
+      }catch(ex){alertToast(ex.message)}
+    });
+    settingsDialog.querySelector("#logout-all-btn")?.addEventListener("click",async()=>{
+      if(!window.confirm("Đăng xuất khỏi tất cả thiết bị và tab đang mở?"))return;
+      try{await api("logout-all",{});location.replace(location.pathname)}catch(ex){alertToast(ex.message)}
+    });
+  }
   settingsDialog.showModal();
 }
 function initGreen() {

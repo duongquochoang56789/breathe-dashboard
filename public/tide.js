@@ -1,47 +1,210 @@
 "use strict";
 const hosted=document.documentElement.dataset?.server==="yes";
-let currentUser=null,dirty=false,saving=false,locked=false;
+let currentUser=null,dirty=false,saving=false,locked=false,baseSnapshot=null;
+const syncChannel=typeof BroadcastChannel==="function"?new BroadcastChannel("breathe-sync"):null;
+function cloneSnap(v){return v?structuredClone(v):null}
 function blankState(){return {tasks:[],goals:[],vision:[],habits:[],moods:{},intro:false}}
+function blankFlow(){return {minutes:25,left:1500,until:0,task:"",log:[]}}
+function sameJson(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function mergeKeyedMap(baseObj,remoteObj,localObj){
+ const b=baseObj&&typeof baseObj==="object"?baseObj:{};
+ const r=remoteObj&&typeof remoteObj==="object"?remoteObj:{};
+ const l=localObj&&typeof localObj==="object"?localObj:{};
+ const keys=new Set([...Object.keys(b),...Object.keys(r),...Object.keys(l)]);
+ const out={};
+ for(const k of keys){
+  const inB=Object.hasOwn(b,k),inR=Object.hasOwn(r,k),inL=Object.hasOwn(l,k);
+  const vb=b[k],vr=r[k],vl=l[k];
+  const localChanged=inL!==inB||!sameJson(vl,vb);
+  const remoteChanged=inR!==inB||!sameJson(vr,vb);
+  if(localChanged&&!remoteChanged){if(inL)out[k]=cloneSnap(vl)}
+  else if(remoteChanged&&!localChanged){if(inR)out[k]=cloneSnap(vr)}
+  else if(localChanged&&remoteChanged){if(inL)out[k]=cloneSnap(vl);else if(inR)out[k]=cloneSnap(vr)}
+  else if(inR){out[k]=cloneSnap(vr)}
+ }
+ return out;
+}
+function mergeIdArray(baseArr,remoteArr,localArr,mergeItem){
+ const toMap=arr=>{const m=new Map();if(Array.isArray(arr))for(const it of arr)if(it&&it.id!=null)m.set(it.id,it);return m};
+ const bm=toMap(baseArr),rm=toMap(remoteArr),lm=toMap(localArr);
+ const order=[];const seen=new Set();
+ for(const src of [remoteArr,localArr,baseArr]){
+  if(!Array.isArray(src))continue;
+  for(const it of src){if(it&&it.id!=null&&!seen.has(it.id)){seen.add(it.id);order.push(it.id)}}
+ }
+ const out=[];
+ for(const id of order){
+  const inB=bm.has(id),inR=rm.has(id),inL=lm.has(id);
+  const vb=bm.get(id),vr=rm.get(id),vl=lm.get(id);
+  if(!inB){
+   if(inL&&inR)out.push(mergeItem?mergeItem(null,vr,vl):cloneSnap(vl));
+   else if(inL)out.push(cloneSnap(vl));
+   else if(inR)out.push(cloneSnap(vr));
+   continue;
+  }
+  if(!inL&&!inR)continue;
+  if(!inL&&inR){
+   if(!sameJson(vr,vb))out.push(cloneSnap(vr));
+   continue;
+  }
+  if(inL&&!inR){
+   if(!sameJson(vl,vb))out.push(cloneSnap(vl));
+   continue;
+  }
+  const localChanged=!sameJson(vl,vb),remoteChanged=!sameJson(vr,vb);
+  if(mergeItem&&localChanged&&remoteChanged)out.push(mergeItem(vb,vr,vl));
+  else if(localChanged)out.push(cloneSnap(vl));
+  else out.push(cloneSnap(vr));
+ }
+ return out;
+}
+function mergeScalar(b,r,l){
+ const localChanged=!sameJson(l,b),remoteChanged=!sameJson(r,b);
+ if(localChanged)return cloneSnap(l);
+ if(remoteChanged)return cloneSnap(r);
+ return cloneSnap(r!==undefined?r:l);
+}
+function mergeLog(remoteLog,localLog){
+ const out=[],seen=new Set();
+ for(const arr of [remoteLog,localLog]){
+  if(!Array.isArray(arr))continue;
+  for(const entry of arr){
+   if(!entry)continue;
+   const key=entry.id?"id:"+entry.id:`k:${entry.day}|${entry.seconds}|${entry.task||""}`;
+   if(seen.has(key))continue;
+   seen.add(key);
+   out.push(cloneSnap(entry));
+  }
+ }
+ return out;
+}
+function mergeAlerted(remoteArr,localArr){
+ const out=[],seen=new Set();
+ for(const arr of [remoteArr,localArr]){
+  if(!Array.isArray(arr))continue;
+  for(const v of arr){if(!seen.has(v)){seen.add(v);out.push(v)}}
+ }
+ return out.slice(-150);
+}
+function mergeWorkspace(base,remote,local){
+ const bp=base?.planner||blankState(),rp=remote?.planner||blankState(),lp=local?.planner||blankState();
+ const bf=base?.flow||blankFlow(),rf=remote?.flow||blankFlow(),lf=local?.flow||blankFlow();
+ const planner={...cloneSnap(rp)};
+ for(const k of ["displayName","theme","motto","letter","intro","showExamples","year"]){
+  if(k in bp||k in rp||k in lp)planner[k]=mergeScalar(bp[k],rp[k],lp[k]);
+ }
+ planner.tasks=mergeIdArray(bp.tasks,rp.tasks,lp.tasks);
+ planner.vision=mergeIdArray(bp.vision,rp.vision,lp.vision);
+ planner.goals=mergeIdArray(bp.goals,rp.goals,lp.goals,(bg,rg,lg)=>({
+  ...(mergeScalar(bg,rg,lg)||{}),
+  steps:mergeIdArray(bg?.steps,rg?.steps,lg?.steps)
+ }));
+ planner.habits=mergeIdArray(bp.habits,rp.habits,lp.habits,(bh,rh,lh)=>({
+  ...(mergeScalar(bh,rh,lh)||{}),
+  dates:mergeKeyedMap(bh?.dates,rh?.dates,lh?.dates)
+ }));
+ planner.moods=mergeKeyedMap(bp.moods,rp.moods,lp.moods);
+ const flow={...cloneSnap(rf)};
+ for(const k of ["minutes","left","until","task"]){
+  if(k in bf||k in rf||k in lf)flow[k]=mergeScalar(bf[k],rf[k],lf[k]);
+ }
+ flow.log=mergeLog(rf.log,lf.log);
+ flow.appointments=mergeIdArray(bf.appointments,rf.appointments,lf.appointments);
+ if(Array.isArray(rf.alerted)||Array.isArray(lf.alerted))flow.alerted=mergeAlerted(rf.alerted,lf.alerted);
+ return {planner,flow};
+}
+function broadcastSync(revision,snapshot){
+ if(!syncChannel||!currentUser)return;
+ try{syncChannel.postMessage({type:"sync",userId:currentUser.id,revision,data:snapshot})}catch{}
+}
+if(syncChannel){
+ syncChannel.onmessage=e=>{
+  const msg=e.data;
+  if(!msg||msg.type!=="sync"||!currentUser||msg.userId!==currentUser.id)return;
+  if(!Number.isSafeInteger(msg.revision)||msg.revision<=currentUser.revision||!msg.data)return;
+  if(!dirty&&!saving){
+   currentUser.revision=msg.revision;
+   baseSnapshot=cloneSnap(msg.data);
+   state=cloneSnap(msg.data.planner)||blankState();
+   flow=cloneSnap(msg.data.flow)||blankFlow();
+   render();paintTide();
+  }
+ };
+}
 async function api(path,body){
  const resp=await fetch("/api/"+path,{method:body?(path==="data"?"PUT":"POST"):"GET",cache:"no-store",headers:{"Content-Type":"application/json","X-Breathe-User":currentUser?.id||""},body:body?JSON.stringify(body):undefined});
  const result=await resp.json();
- if(!resp.ok)throw Object.assign(Error(result.error||"Không lưu được dữ liệu."),{status:resp.status});
+ if(!resp.ok){
+  const err=Object.assign(Error(result.error||"Không lưu được dữ liệu."),{status:resp.status});
+  if(result.revision!==undefined)err.revision=result.revision;
+  if(result.data!==undefined)err.data=result.data;
+  throw err;
+ }
  return result
 }
 function queueSync(){if(!currentUser||locked)return;dirty=true;if(!saving)void flushUser()}
 async function flushUser(){
  saving=true;
  const label=document.getElementById("user-id");
+ let retries=0,mergedNotice=false;
  try{while(dirty&&!locked){
- dirty=false;label.textContent="Đang lưu…";
- const data=await api("data",{revision:currentUser.revision,data:{planner:state,flow}});
- currentUser.revision=data.revision;
+  dirty=false;label.textContent="Đang lưu…";
+  try{
+   const snapshot={planner:cloneSnap(state),flow:cloneSnap(flow)};
+   const data=await api("data",{revision:currentUser.revision,data:snapshot});
+   currentUser.revision=data.revision;
+   baseSnapshot=snapshot;
+   retries=0;
+   broadcastSync(data.revision,snapshot);
+  }catch(e){
+   if(e.status===409&&e.revision!==undefined&&retries<3){
+    retries++;
+    const merged=mergeWorkspace(baseSnapshot,e.data||{planner:blankState(),flow:blankFlow()},{planner:state,flow});
+    currentUser.revision=e.revision;
+    baseSnapshot=cloneSnap(e.data||{planner:blankState(),flow:blankFlow()});
+    state=merged.planner;
+    flow=merged.flow;
+    dirty=true;
+    mergedNotice=true;
+    render();paintTide();
+    continue;
+   }
+   throw e;
+  }
  }
- label.textContent="@"+currentUser.username+" · Đăng xuất"
+ label.textContent="@"+currentUser.username+" · Đăng xuất";
+ if(mergedNotice)alertToast("Đã tự động gộp thay đổi từ tab/thiết bị khác.");
  }catch(e){dirty=true;locked=[401,403,409].includes(e.status);label.textContent=locked?"Chưa lưu · Tải lại":"Chưa lưu · Thử lại";alertToast(locked?"Phiên hoặc dữ liệu đã thay đổi. Giữ lại nội dung trước khi tải lại.":e.message)}
  finally{saving=false}
 }
 function bootGate(){
  let area=document.getElementById("gate");area.hidden=false;
- function login(register=false,message=""){
- area.innerHTML=`<form class="login"><h1>Breathe</h1><h2>${register?"Tạo tài khoản":"Đăng nhập"}</h2><label>ID cá nhân<input name="username" required minlength="3" maxlength="32" autocomplete="username"></label><label>Mật khẩu<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="${register?"new-password":"current-password"}"></label>${register?'<label>Mã mời<input name="invite" required autocomplete="off"></label>':""}<p role="alert"></p><button class="btn primary">${register?"Tạo ID":"Đăng nhập"}</button><button type="button" class="btn">${register?"Đã có ID":"Dùng mã mời"}</button></form>`;
- const f=area.querySelector("form"),err=f.querySelector("p");err.textContent=message;
- f.querySelector('[type="button"]').onclick=()=>login(!register);
- f.onsubmit=async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(f));for(const b of f.querySelectorAll("button"))b.disabled=true;
- try{accept(await api(register?"register":"login",fields))}catch(ex){err.textContent=ex.message;for(const b of f.querySelectorAll("button"))b.disabled=false}}
+ function login(mode="login",message=""){
+  const isRegister=mode==="register",isReset=mode==="reset";
+  const heading=isRegister?"Tạo tài khoản":isReset?"Đặt lại mật khẩu":"Đăng nhập";
+  const submitLabel=isRegister?"Tạo ID":isReset?"Cập nhật mật khẩu":"Đăng nhập";
+  area.innerHTML=`<form class="login"><h1>Breathe</h1><h2>${heading}</h2><label>ID cá nhân<input name="username" required minlength="3" maxlength="32" autocomplete="username"></label>${isReset?'<label>Mã đặt lại<input name="token" required autocomplete="off"></label><label>Mật khẩu mới<input name="newPassword" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>':`<label>Mật khẩu<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="${isRegister?"new-password":"current-password"}"></label>`}${isRegister?'<label>Mã mời<input name="invite" required autocomplete="off"></label>':""}<p role="alert"></p><button class="btn primary">${submitLabel}</button>${isRegister?'<button type="button" class="btn" data-mode="login">Đã có ID</button>':isReset?'<button type="button" class="btn" data-mode="login">Quay lại đăng nhập</button>':'<button type="button" class="btn" data-mode="register">Dùng mã mời</button><button type="button" class="btn" data-mode="reset">Quên mật khẩu</button>'}</form>`;
+  const f=area.querySelector("form"),err=f.querySelector("p");err.textContent=message;
+  f.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>login(b.dataset.mode));
+  f.onsubmit=async e=>{e.preventDefault();const fields=Object.fromEntries(new FormData(f));for(const b of f.querySelectorAll("button"))b.disabled=true;
+  const endpoint=isRegister?"register":isReset?"reset-password":"login";
+  try{accept(await api(endpoint,fields))}catch(ex){err.textContent=ex.message;for(const b of f.querySelectorAll("button"))b.disabled=false}}
  }
  function accept(user){
- currentUser=user;state=user.data?.planner||{...blankState(),displayName:user.username};flow=user.data?.flow||getFlow();
+ currentUser=user;
+ state=user.data?.planner||{...blankState(),displayName:user.username};
+ flow=user.data?.flow||blankFlow();
+ baseSnapshot=cloneSnap({planner:state,flow});
  area.innerHTML="";area.hidden=true;document.documentElement.dataset.ready="yes";
  const label=document.getElementById("user-id");label.hidden=false;label.textContent="@"+user.username+" · Đăng xuất";
  window.addEventListener("beforeunload",e=>{if(dirty||saving){e.preventDefault();e.returnValue=""}});
  label.onclick=async()=>{if(saving)return;if(locked){location.reload();return}if(dirty){queueSync();return}
  if(!confirm("Đăng xuất khỏi Breathe?"))return;
  try{await api("logout",{});location.replace(location.pathname)}catch(ex){alertToast(ex.message)}};
- document.addEventListener("visibilitychange",async()=>{if(document.hidden)return;try{let info=await api("me");if(info.id!==currentUser.id){dirty=false;saving=false;location.reload()}}catch(e){if(e.status===401){dirty=false;saving=false;location.reload()}}});
+ document.addEventListener("visibilitychange",async()=>{if(document.hidden)return;try{let info=await api("me");if(info.id!==currentUser.id){dirty=false;saving=false;location.reload()}else if(info.revision>currentUser.revision&&!dirty&&!saving){currentUser.revision=info.revision;baseSnapshot=cloneSnap(info.data||{planner:blankState(),flow:blankFlow()});state=cloneSnap(baseSnapshot.planner);flow=cloneSnap(baseSnapshot.flow);render();paintTide()}}catch(e){if(e.status===401){dirty=false;saving=false;location.reload()}}});
  bootWorkspace()
  }
- api("me").then(accept).catch(e=>login(false,e.status===401?"":"Chưa thể mở không gian. Hãy kiểm tra máy chủ."))
+ api("me").then(accept).catch(e=>login("login",e.status===401?"":"Chưa thể mở không gian. Hãy kiểm tra máy chủ."))
 }
 function bootWorkspace(){
  initGreen();initStudio();

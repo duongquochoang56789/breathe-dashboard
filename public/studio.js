@@ -20,7 +20,7 @@ function storeFlow(){
 function leftAt(now=Date.now()){return flow.until?Math.max(0,Math.ceil((flow.until-now)/1000)):flow.left}
 function logFlow(now=Date.now()){
  const seconds=flow.minutes*60-leftAt(now);
- if(seconds>0)flow.log.push({day:localDay(flow.until&&flow.until<=now?flow.until:now),seconds,task:flow.task});
+ if(seconds>0)flow.log.push({id:uid(),day:localDay(flow.until&&flow.until<=now?flow.until:now),seconds,task:flow.task});
  flow.left=flow.minutes*60;flow.until=0;
  storeFlow();
 }

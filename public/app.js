@@ -143,8 +143,13 @@ function habitStage(count) {
 function habitStreak(habit, dates) {
   let last = dates.length-1;
   while (last >= 0 && !habit.dates[dates[last]]) last--;
+  if (last < 0) return 0;
   let streak = 0;
-  for (let index = last; index >= 0 && habit.dates[dates[index]]; index--) streak++;
+  let cursor = dates[last];
+  while (streak < 3660 && habit.dates[cursor]) {
+    streak++;
+    cursor = offsetDate(cursor, -1);
+  }
   return streak;
 }
 function gardenView(dates) {
