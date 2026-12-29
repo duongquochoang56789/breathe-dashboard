@@ -33,5 +33,5 @@ env.window.open=(...args)=>tabs.push(args);
 await music.sync(true,true);assert.equal(tabs.length,0);
 env.localStorage.getItem=()=>JSON.stringify({url:nct,openOnStart:true});
 await music.sync(true,true);await music.sync(false);await music.sync(true,false);
-assert.equal(tabs.length,1);assert.equal(tabs[0][0],nct);
-console.log("PASS · NhacCuaTui recent, only open once on new timer with opt-in");
+assert.equal(tabs.length,0);
+console.log("PASS · NhacCuaTui recent, never opens a new tab, including legacy preferences");

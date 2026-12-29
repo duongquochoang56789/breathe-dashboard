@@ -5,7 +5,7 @@ import {join,isAbsolute} from 'node:path';
 import {createStore} from './auth.mjs';
 
 const cap=12*1024*1024;
-const types={js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',ttf:'font/ttf',jpg:'image/jpeg',png:'image/png',txt:'text/plain; charset=utf-8',svg:'image/svg+xml',xml:'application/xml; charset=utf-8',webmanifest:'application/manifest+json; charset=utf-8',ico:'image/x-icon'};
+const types={mp3:'audio/mpeg',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',ttf:'font/ttf',jpg:'image/jpeg',png:'image/png',txt:'text/plain; charset=utf-8',svg:'image/svg+xml',xml:'application/xml; charset=utf-8',webmanifest:'application/manifest+json; charset=utf-8',ico:'image/x-icon'};
 const error=(status,message)=>Response.json({error:message},{status});
 
 const IP_WINDOW_MS=15*60*1000;
@@ -100,7 +100,7 @@ export function createApp({dbPath=':memory:',origin='http://127.0.0.1:4173',allo
     }
     if(req.method!=='GET')return error(405,'Chỉ hỗ trợ GET.');
     const file=path==='/'?'index.html':path.slice(1),type=types[file.split('.').pop()];
-    if(!type||!/^(assets\/)?[a-zA-Z0-9_-]+\.[a-z]+$/.test(file))return error(404,'Không tìm thấy.');
+    if(!type||!/^(assets\/)?[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file))return error(404,'Không tìm thấy.');
     try{
       let data=await readFile(new URL('./public/'+file,import.meta.url));
       if(file==='app.js')data=data.toString().replace(/function seed\(\) \{[\s\S]*?function loadState\(\)/,'function seed(){return blankState()}\nfunction loadState()');
