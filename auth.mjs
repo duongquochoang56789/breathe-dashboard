@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import {createAssistantProvider} from './assistant-provider.mjs';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -172,7 +173,7 @@ async function readJsonBody(request) {
   }
 }
 
-export function createStore(dbPath = ':memory:') {
+export function createStore(dbPath = ':memory:', {assistantProvider=createAssistantProvider({apiKey:process.env.OPENCODE_API_KEY,model:process.env.OPENCODE_MODEL,tier:process.env.OPENCODE_TIER||"console"})} = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec(`
     PRAGMA foreign_keys = ON;
@@ -216,6 +217,11 @@ export function createStore(dbPath = ':memory:') {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS password_resets_user_idx ON password_resets(user_id);
+    CREATE TABLE IF NOT EXISTS assistant_usage (
+      id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, requested_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS assistant_usage_user_time ON assistant_usage(user_id,requested_at);
+    CREATE INDEX IF NOT EXISTS assistant_usage_time ON assistant_usage(requested_at);
   `);
 
   const dummySalt = randomBytes(SALT_BYTES);
@@ -656,11 +662,43 @@ export function createStore(dbPath = ':memory:') {
     });
   }
 
+
+  function reserveAssistantRequest(userId, now) {
+    return inTransaction(()=>{
+      db.prepare('DELETE FROM assistant_usage WHERE requested_at < ?').run(now-86400000);
+      const daily=db.prepare('SELECT COUNT(*) AS n FROM assistant_usage WHERE user_id = ?').get(userId).n;
+      const burst=db.prepare('SELECT COUNT(*) AS n FROM assistant_usage WHERE user_id = ? AND requested_at >= ?').get(userId,now-60000).n;
+      const total=db.prepare('SELECT COUNT(*) AS n FROM assistant_usage').get().n;
+      if(daily>=30||burst>=5||total>=200)return false;
+      db.prepare('INSERT INTO assistant_usage(user_id,requested_at) VALUES (?,?)').run(userId,now);
+      return true;
+    });
+  }
+
+  async function assistantChat(request) {
+    const session=authenticate(request);
+    if(!session)return errorResponse(401,'Bạn cần đăng nhập.');
+    if(request.headers.get('x-breathe-user')!==session.id)return errorResponse(403,'Phiên đăng nhập không khớp.');
+    const input=await readJsonBody(request);
+    if(!isRecord(input)||typeof input.question!=='string'||!input.question.trim()||input.question.length>1000)
+      return errorResponse(400,'Nhập câu hỏi tối đa 1000 ký tự.');
+    const now=Date.now();
+    if(!assistantProvider.configured)return jsonResponse({mode:'local',reason:'not_configured',answer:null});
+    if(!reserveAssistantRequest(session.id,now))return jsonResponse({mode:'local',reason:'rate_limit',answer:null});
+    const result=await assistantProvider.ask(input.question,parseStoredData(session.data_json),now);
+    if(authenticate(request)?.id!==session.id)return errorResponse(401,'Phiên đã hết hạn.');
+    return jsonResponse(result);
+  }
+
   async function handle(request) {
     try {
       const { pathname } = new URL(request.url);
       const method = request.method.toUpperCase();
 
+      if (pathname === '/api/assistant/chat') {
+        if (method !== 'POST') return methodNotAllowed('POST');
+        return await assistantChat(request);
+      }
       if (pathname === '/api/health') {
         if (method !== 'GET') return methodNotAllowed('GET');
         return jsonResponse({ ok: true, status: 'healthy' });
