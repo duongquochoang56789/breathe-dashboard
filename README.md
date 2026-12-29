@@ -56,3 +56,17 @@ node test-server.mjs
 node test-restart.mjs
 node test-upgrades.mjs
 ```
+
+## Nhánh thử nghiệm kết nối OpenCode (chưa merge)
+
+Bản này bổ sung server endpoint `POST /api/assistant/chat` và nút **Hỏi AI qua OpenCode** trong bản có tài khoản. GitHub Pages không gọi API này. Không có key hoặc khi AI lỗi, UI vẫn dùng trợ lý theo quy tắc và nhắc việc như V1.
+
+Thiết lập biến môi trường **trên máy chủ**, không lưu vào GitHub hoặc file HTML:
+
+- `OPENCODE_API_KEY`: khóa riêng của dịch vụ.
+- `OPENCODE_MODEL`: ID model đúng trong catalog của tài khoản, không có model mặc định.
+- `OPENCODE_TIER`: `console` (mặc định) hoặc `go` nếu dùng gói Go.
+
+Chỉ khi bấm Hỏi AI mới gửi câu hỏi cùng tối đa 24 việc chưa hoàn thành (tên, ngày) và tối đa 12 cuộc hẹn trong 14 ngày (tên, thời điểm). Không truyền ghi chú, mật khẩu, cookie hay OAuth token. Câu trả lời là văn bản, không có quyền thay đổi lịch hoặc nhiệm vụ. Hạn mức bảo vệ thử nghiệm: 5 yêu cầu/người/phút, 30/người/24 giờ và 200 toàn máy chủ/24 giờ. Kiểm tra và điều chỉnh dựa trên chi phí thực tế trước pilot.
+
+Trước khi merge: chạy `node test-assistant.mjs`, `node test-server.mjs`, `node test-restart.mjs` với Node 24+; kiểm tra hai tài khoản qua trình duyệt, thực hiện một câu hỏi bằng key cấu hình từ máy chủ, xác minh fallback khi mất mạng. Chưa có bộ lập lịch máy chủ liên tục, Web Push hay Google Calendar OAuth nền. Không coi nhắc việc khi đóng tab là đã hoạt động.
