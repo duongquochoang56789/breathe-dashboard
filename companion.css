@@ -35,3 +35,12 @@
 #bp-error,.bp-warn{color:#8c341f;font-size:13px}
 @media(max-width:640px){#bp-ask{width:94%;margin:8px auto 12px}#bp-ask .bp-try span{display:none}#bp-ask input,#bp-review :is(input,select),#bp-review #bp-follow input{font-size:16px}#bp-review{padding:14px;max-height:90dvh}#bp-review section{padding:10px;gap:8px}#bp-review h2{font-size:23px}#bp-review :is(input,select){padding:7px}#bp-review header>svg{display:none}}
 @media(prefers-reduced-motion:no-preference){#bp-review[open]{animation:bp-rise .28s cubic-bezier(.2,.8,.2,1)}@keyframes bp-rise{from{opacity:.15;transform:translateY(14px) scale(.985)}}}
+
+@media(max-width:540px){
+  #bp-review .bp-area,#bp-review .bp-due{grid-column:1/-1}
+  #bp-review .bp-line select{max-width:48vw}
+  #bp-ask input,#bp-review #bp-follow input{text-overflow:ellipsis}
+  #bp-ask .bp-try span{display:inline;font-size:12px;padding-right:8px}
+  #bp-ask .bp-try{gap:4px}
+}
+@media(max-width:360px){#bp-ask .bp-try span{display:none}}

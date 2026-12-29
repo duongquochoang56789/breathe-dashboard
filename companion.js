@@ -36,6 +36,7 @@
       if(modal.open)modal.close();
     }
     const target=state.goals.find(g=>g.id===parent);
+    if(!target)parent="";
     ask.placeholder=target?"Việc cho "+target.title:"Ví dụ, "+examples[page];
     bar.querySelector(".bp-try span").textContent=target?"Bỏ liên kết":"Breathe AI";
     bar.querySelector(".bp-try").title=target?"Bỏ liên kết mục tiêu":"Điền câu ví dụ";
@@ -98,9 +99,9 @@
     form.onsubmit=e=>{
       e.preventDefault();
       if(!ready()||owner!==who()){modal.close();return}
-      const i=drafts.findIndex(d=>!d.title.trim()||d.title.length>140||(d.invalid&&["task","goal"].includes(d.kind))||(d.kind==="task"&&d.goalId&& !goals.some(g=>g[0]===d.goalId)));
+      const i=drafts.findIndex(d=>!d.title.trim()||d.title.length>140||(d.invalid&&["task","goal"].includes(d.kind))||(d.kind==="task"&&d.goalId&&!state.goals.some(g=>g.id===d.goalId)&&!drafts.some(g=>g.kind==="goal"&&g.id===d.goalId)));
       if(i>=0){mark(i);err.textContent="Kiểm tra tên, lịch và mục tiêu ở mục "+(i+1)+".";form.querySelectorAll("section")[i].scrollIntoView({block:"nearest"});return}
-      const ok=update(next=>{for(const d of drafts)records(next,d.kind).push(P.record(d))});
+      const ok=update(next=>P.append(next,drafts));
       if(!ok){err.textContent="Chưa lưu được. Bản nháp vẫn còn ở đây.";return}
       source.value="";parent="";refresh();modal.close();
       alertToast("Đã thêm "+drafts.map(d=>kinds[d.kind].toLowerCase()).join(", ")+".");
@@ -117,7 +118,7 @@
       if(rename)d.title=rename[1];
       else if(/^ghi chú\s*:?\s+/iu.test(q)&&["vision","goal"].includes(d.kind))d.note=q.replace(/^ghi chú\s*:?\s+/iu,"");
       else if(/^gắn /iu.test(q)&&d.kind==="task"){
-        const id=P.related(q,goals.map(([id,title])=>({id,title})));
+        const id=P.related(q,[...state.goals,...drafts.filter(g=>g.kind==="goal")]);
         if(!id){err.textContent="Chưa rõ mục tiêu nào. Anh chọn trực tiếp trong danh sách nhé.";return}
         d.goalId=id;
       }else if(!t.invalid&&(t.date||t.time)&&["goal","task"].includes(d.kind)&&!(d.kind==="goal"&&t.time)){

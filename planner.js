@@ -9,18 +9,26 @@ globalThis.BreathePlanner=(()=>{
     const year=+today.slice(0,4);
     const day=n=>new Date(Date.parse(today+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
     function take(re,cb){
-      const match=normalize(title).match(re);
+      // "Gọi cho Mai" names a person. Preserve the name even when a date follows.
+      const match=normalize(title).replace(/\b(cho|gap|goi|chi|ban|co|em|voi|gui|anh)\s+mai\b/g,x=>x.slice(0,-3)+"___").match(re);
       if(match){
         cb(...match);
         title=title.slice(0,match.index)+" "+title.slice(match.index+match[0].length);
       }
     }
-    const prefix="(?:\\b(?:(?:co )?han(?: hoan thanh| chot)?|deadline|xong|truoc|vao|den|cho den|ngay)\\s*:?\\s+)?";
+    const prefix="(?:\\b(?:(?:co )?han(?: hoan thanh| chot)?|deadline|xong|truoc|vao|trong|den|cho den|ngay)\\s*:?\\s+)?";
     take(new RegExp(prefix+"\\b(?:ngay )?(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{4}))?\\b"),(_,d,m,y)=>{
       const md=pad(m)+"-"+pad(d);
       date=(y||year+(md<today.slice(5)?1:0))+"-"+md;
       const stamp=Date.parse(date+"T00:00:00Z");
       if(!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(0,10)!==date){date="";invalid=true}
+    });
+    if(!invalid&&!date)take(/\b(?:(?:trong|sau)\s+(\d{1,3})\s+(ngay|tuan|thang)|(\d{1,3})\s+(ngay|tuan|thang)\s+nua)\b/,(_,n,u,m,v)=>{
+      const count=+(n||m),unit=u||v;
+      if(unit!=="thang"){date=day(count*(unit==="tuan"?7:1));return}
+      const month=+today.slice(5,7)-1+count;
+      const cap=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+      date=new Date(Date.UTC(year,month,Math.min(cap,+today.slice(8)))).toISOString().slice(0,10);
     });
     if(!invalid&&!date)take(new RegExp(prefix+"\\b(hom nay|ngay mai|mai|ngay kia|ngay mot|tuan sau|cuoi tuan|cuoi nam(?! (?:sau|toi|nay|20))|cuoi thang(?: sau| nay)?|(?:cuoi )?nam (?:sau|toi|nay|20\\d\\d)|(?:thu (?:[2-7]|hai|ba|tu|nam|sau|bay)|chu nhat)(?: tuan (?:sau|nay))?)\\b"),(_,d)=>{
       const dow=(new Date(today+"T00:00:00Z").getUTCDay()+6)%7;
@@ -68,10 +76,10 @@ globalThis.BreathePlanner=(()=>{
     }).sort((a,b)=>b.score-a.score);
     return scored[0]?.score>(scored[1]?.score||0)?scored[0].g.id:"";
   }
-  const start=/^(?:(?:hãy|giúp (?:anh|em|tôi|mình)|(?:anh|em|tôi|mình) (?:muốn|cần)|cho (?:anh|em|tôi|mình)|tạo|thêm|lập|đặt|một(?= (?:mục tiêu|thói quen|việc|công việc|thẻ tầm nhìn))|ghi lại|lên lịch|giúp|giùm)\s+)*(?:(mục tiêu|công việc|việc|task|tầm nhìn|thẻ tầm nhìn|thói quen|nhắc (?:tôi|mình|anh|em)|nhắc việc|nhắc)(?=\s|:|$)\s*(?:(?:là|cho (?:anh|em|tôi|mình))\s+)?)?[\s:–-]*/iu;
+  const start=/^(?:(?:hãy|giúp (?:anh|em|tôi|mình)|(?:anh|em|tôi|mình) (?:muốn|cần)|cho (?:anh|em|tôi|mình)|tạo|thêm|lập|đặt(?= (?:cho |giúp |một |mục tiêu|thói quen|việc|lịch nhắc|nhắc))|một(?= (?:mục tiêu|thói quen|việc|công việc|thẻ tầm nhìn))|ghi lại|lên lịch|giúp|giùm)\s+)*(?:(mục tiêu|công việc|việc|task|tầm nhìn|thẻ tầm nhìn|thói quen|nhắc (?:tôi|mình|anh|em)|nhắc việc|nhắc)(?=\s|:|$)\s*(?:(?:là|cho (?:anh|em|tôi|mình))\s+)?)?[\s:–-]*/iu;
   const explicit={"mục tiêu":"goal","tầm nhìn":"vision","thẻ tầm nhìn":"vision","thói quen":"habit"};
   function plan(input,ctx){
-    const pieces=input.normalize("NFC").split(/[\n;]+|(?:[,.]\s+|\s+(?:và|rồi|sau đó)\s+)(?=(?:ngày mai|hôm nay|mai |sáng mai|chiều mai|tối mai|thứ [2-7]|lúc \d|\d{1,2}(?:h|:\d)|(?:thêm |tạo |đặt )?(?:nhắc |mục tiêu|thói quen|việc |công việc |tầm nhìn)|mỗi (?:ngày|sáng|tối)))/iu).map(clean).filter(Boolean);
+    const pieces=input.normalize("NFC").replace(/\s+(?:và|rồi|sau đó)\s+(?=(?:gọi |mua |nộp |gửi |viết |đi |đặt lịch |họp |chuẩn bị |kiểm tra |thanh toán |tập |đọc |làm |nhắn ))/giu,"; ").split(/[\n;]+|(?:[,.]\s+|\s+(?:và|rồi|sau đó)\s+)(?=(?:ngày mai|hôm nay|mai |sáng mai|chiều mai|tối mai|thứ [2-7]|lúc \d|\d{1,2}(?:h|:\d)|(?:thêm |tạo |đặt )?(?:nhắc |mục tiêu|thói quen|việc |công việc |tầm nhìn)|mỗi (?:ngày|sáng|tối)))/iu).map(clean).filter(Boolean);
     if(pieces.length>12)throw Error("Hãy chia thành từng tin tối đa 12 mục để dễ kiểm tra.");
     let parent=ctx.parent||"",lastDate="";
     const goals=[...ctx.goals],result=[];
@@ -95,6 +103,14 @@ globalThis.BreathePlanner=(()=>{
       result.push({id,kind,title:title.charAt(0).toUpperCase()+title.slice(1),category:meta["nhóm"]||area,area,note:meta["ghi chú"]||"",
         due:t.date,date:t.date||(t.invalid?"":(t.time&&lastDate)||ctx.selected||ctx.today),reminderTime:t.time||ctx.clock||"09:00",goalId:linked?match:parent||match,invalid:t.invalid});
     }
+    // A trailing date scopes an otherwise undated coordinated list.
+    if(result.length>1&&result.every(d=>d.kind==="task")&&!/[;\n]/.test(input)){
+      const dates=pieces.map(p=>timing(p,ctx.today).date);
+      if(dates.filter(Boolean).length===1){
+        const shared=dates.find(Boolean);
+        for(const d of result)if(!d.invalid)d.date=shared;
+      }
+    }
     return result;
   }
   function record(d){
@@ -103,5 +119,9 @@ globalThis.BreathePlanner=(()=>{
     for(const key of ["id","title",...names[d.kind]])base[key]=d[key].trim();
     return base;
   }
-  return {plan,record,timing,related};
+  function append(next,drafts){
+    const key={goal:"goals",vision:"vision",habit:"habits",task:"tasks"};
+    for(const d of drafts)next[key[d.kind]].push(record(d));
+  }
+  return {plan,record,timing,related,append};
 })();
