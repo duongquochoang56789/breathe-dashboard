@@ -14,8 +14,7 @@ cleanup() {
 trap cleanup EXIT
 
 cp -R "$APP_DIR/public/." "$TMP_DIR/"
-sed 's|<title>Breathe · Xem thử</title>|<title>Breathe · My 2027</title>|' \
-  "$APP_DIR/public/preview.html" > "$TMP_DIR/index.html"
+cp "$APP_DIR/public/preview.html" "$TMP_DIR/index.html"
 touch "$TMP_DIR/.nojekyll"
 if [ -n "$CUSTOM_DOMAIN" ]; then
   printf '%s\n' "$CUSTOM_DOMAIN" > "$TMP_DIR/CNAME"

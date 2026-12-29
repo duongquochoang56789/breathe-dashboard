@@ -255,7 +255,19 @@ try{
   assert.equal(appCtx.habitStreak(habit,['2027-01-01','2027-01-02','2027-01-03']),5);
   assert.equal(appCtx.habitStreak({dates:{'2026-12-20':true}},['2027-01-01','2027-01-02']),0);
 
-  console.log('PASS · health, config, multi-origin, HSTS/Secure cookie, 409 conflict payload, export, reset/change password, logout-all, revoke/delete, VACUUM backup, 3-way mergeWorkspace, cross-week/cross-year habitStreak');
+  // 13. Static SEO & PWA assets served with correct MIME types
+  for(const [assetPath,expectedMime] of [
+    ['/favicon.svg','image/svg+xml'],
+    ['/robots.txt','text/plain'],
+    ['/sitemap.xml','application/xml'],
+    ['/manifest.webmanifest','application/manifest+json']
+  ]){
+    const r=await send(assetPath,'GET');
+    assert.equal(r.status,200,`Expected 200 for ${assetPath}`);
+    assert.ok((r.headers.get('content-type')||'').includes(expectedMime),`Unexpected MIME for ${assetPath}: ${r.headers.get('content-type')}`);
+  }
+
+  console.log('PASS · health, config, multi-origin, HSTS/Secure cookie, 409 conflict payload, export, reset/change password, logout-all, revoke/delete, VACUUM backup, 3-way mergeWorkspace, cross-week/cross-year habitStreak, SEO/PWA MIME types');
 }finally{
   app.close();
   await rm(dir,{recursive:true,force:true});

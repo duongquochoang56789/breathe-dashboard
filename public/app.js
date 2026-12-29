@@ -256,6 +256,9 @@ function render() {
   });
   const entering = renderedPage !== page;
   renderedPage = page;
+  document.title = page === "today"
+    ? "Breathe · Không gian tập trung & Sổ kế hoạch 2027"
+    : `${routes[page][0]} · Breathe · My 2027`;
   main.classList.remove("arriving");
   main.dataset.page=page;
   main.classList.toggle("is-entering", entering);

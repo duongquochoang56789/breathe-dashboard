@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {createStore} from './auth.mjs';
 
 const cap=12*1024*1024;
-const types={js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',ttf:'font/ttf',jpg:'image/jpeg',png:'image/png',txt:'text/plain'};
+const types={js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',ttf:'font/ttf',jpg:'image/jpeg',png:'image/png',txt:'text/plain; charset=utf-8',svg:'image/svg+xml',xml:'application/xml; charset=utf-8',webmanifest:'application/manifest+json; charset=utf-8',ico:'image/x-icon'};
 const error=(status,message)=>Response.json({error:message},{status});
 
 const IP_WINDOW_MS=15*60*1000;

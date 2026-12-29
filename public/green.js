@@ -213,7 +213,7 @@ function homeScreen() {
       <h1>My 2027</h1><p>${text(state.motto||"Mỗi ngày một chút, theo cách của mình.")}</p>
       <div class="cover-actions"><button type="button" class="btn jump-in" data-link="focus">Tập trung</button><a href="#vision" class="btn">Tầm nhìn</a></div></div>
       <div class="collage" aria-hidden="true"><div class="sun-dust"><i class="glint"></i><i class="glint"></i><i class="glint"></i></div>${disc()}<div class="orbit"><i></i></div><div class="strip">${[0,1,2].map(n=>imageTile(n)).join("")}<span class="sheen"></span></div></div></div>
-    ${dayDock()}<div class="chapter"><h2>${text(dateHeading)}</h2><div class="line"></div><label><input id="selected-date" type="date" aria-label="Ngày xem" value="${selectedDate}"></label></div>
+    ${dayDock()}<div class="chapter"><h2>${text(dateHeading)}</h2><div class="line"></div><label><input id="selected-date" type="date" aria-label="Ngày xem" value="${text(selectedDate)}"></label></div>
     <div class="trio">
       <a class="card annual" href="#goals"><h3>${plannerIcon("goals")}Mục tiêu năm</h3><div class="row"><span class="big">${complete} / ${state.goals.length}</span>${ring(complete,state.goals.length)}</div></a>
       <section class="card daily"><h3>${plannerIcon("tasks")}<a href="#tasks">${selectedDate===localToday?"Việc hôm nay":"Việc trong ngày"}</a></h3>
@@ -301,7 +301,7 @@ function taskScreen() {
     <div class="trio task-filters">${[["late","Quá hạn",before],["today","Cần làm hôm nay",now],["unscheduled","Chưa xếp lịch",later]].map(([id,name,entries])=>button(name+"　"+entries.length,"task-filter",id)).join("")}</div>
     <div class="card filters">${modes.map(([id,label])=>button(label,"task-mode",id,`aria-pressed="${actionMode===id}"`)).join("")}${button("Xóa bộ lọc","task-clear")}${addButton("Thêm việc","task")}</div>
     <section class="card"><div class="section-head"><h2>${text(heading)}</h2>
-    <input id="task-date" aria-label="Chọn ngày" type="date" value="${focus}"></div>
+    <input id="task-date" aria-label="Chọn ngày" type="date" value="${text(focus)}"></div>
     <div class="filters"><input id="search-task" placeholder="Tìm việc…" aria-label="Tìm việc" value="${text(taskQuery)}">
     ${selectFilter("status","Trạng thái",[["all","Mọi trạng thái"],["open","Chưa làm"],["done","Đã làm"],["late","Quá hạn"],["unscheduled","Chưa xếp lịch"]],taskStatus)}
     ${selectFilter("group","Mục tiêu",[["","Mọi mục tiêu"],...state.goals.map(g=>[g.id,g.title])],taskGroup)}
