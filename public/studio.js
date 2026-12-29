@@ -19,6 +19,7 @@ function storeFlow(){
 }
 function leftAt(now=Date.now()){return flow.until?Math.max(0,Math.ceil((flow.until-now)/1000)):flow.left}
 function logFlow(now=Date.now()){
+ window.FlowMusic?.sync(false);
  const seconds=flow.minutes*60-leftAt(now);
  if(seconds>0)flow.log.push({id:uid(),day:localDay(flow.until&&flow.until<=now?flow.until:now),seconds,task:flow.task});
  flow.left=flow.minutes*60;flow.until=0;
@@ -64,6 +65,7 @@ function flowAction(key){
  }else if(key==="save")logFlow(now);
  else if([15,25,45].includes(+key)&&!flow.until&&flow.left===flow.minutes*60){flow.minutes=+key;flow.left=+key*60}
  storeFlow();render();tickStudio();
+ if(key==="start"||key==="reset")window.FlowMusic?.sync(!!flow.until);
  if(key==="start"&&flow.until){enterTide();return}
  main.querySelector('[data-flow="'+key+'"]')?.focus({preventScroll:true});
 }
