@@ -1,0 +1,37 @@
+#bp-ask,#bp-review{--bp-green:#115944;color:#113d34;font-family:"Be Vietnam Pro",sans-serif;box-sizing:border-box}
+#bp-ask,#bp-follow{display:flex;align-items:center;gap:8px;border-radius:30px;padding:5px 6px 5px 14px}
+#bp-ask{position:relative;z-index:1;width:min(780px,94%);margin:10px auto 16px;border:1px solid #ffffffdf;box-shadow:0 5px 20px #17473514,inset 0 1px #fff;backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);background:linear-gradient(110deg,#f8fffded,#f7fffbc7);transition:box-shadow .25s,background-color .25s}
+#bp-ask:focus-within,#bp-follow:focus-within{background-color:#fff;box-shadow:0 0 0 3px #30816742,0 8px 24px #16473318}
+#bp-ask input,#bp-review #bp-follow input{flex:1;min-width:0;width:0;border:0;padding:0 4px;box-shadow:none;outline:none;background:transparent;font:inherit;font-size:14px;min-height:38px;color:#123a31}
+#bp-ask input::placeholder,#bp-follow input::placeholder{color:#516d66;opacity:1}
+#bp-ask button,#bp-review button{cursor:pointer;font:inherit}
+#bp-ask button,#bp-review .bp-send,#bp-review .bp-x,#bp-review .bp-drop{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;background:transparent;color:var(--bp-green);padding:0;min-height:38px;font-size:13px;font-weight:600}
+#bp-ask .bp-try span{border-right:1px solid #10584130;padding-right:14px}
+#bp-ask .bp-send,#bp-review .bp-send,#bp-review .bp-x{width:38px;border-radius:50%;color:white;background:var(--bp-green);transition:transform .2s}
+#bp-ask .bp-send:hover,#bp-review .bp-send:hover{transform:translateY(-2px)}
+#main .bp-link{margin:5px;color:#155845}
+#bp-review{margin:auto;padding:20px;width:min(520px,96vw);max-height:92dvh;overflow:auto;border-radius:28px;background:linear-gradient(135deg,#fafffbee,#edf6f2f5);border:1px solid #fff;box-shadow:0 20px 90px #00312936;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px)}
+#bp-review[open],#bp-review #bp-fields{display:grid;gap:12px;grid-template-rows:auto minmax(0,1fr) auto}
+#bp-review #bp-fields{min-height:0;grid-template-rows:minmax(0,1fr) auto auto;gap:6px}
+#bp-review header,#bp-review footer,#bp-review .bp-line{display:flex;align-items:center;gap:12px}
+#bp-review header>svg{width:30px;height:30px;color:#20725e}
+#bp-review h2{font:italic 500 26px/1.3 Georgia,serif;letter-spacing:-.6px;margin:0}
+#bp-review small{font-size:12px;color:#45665c}
+#bp-review .bp-x{background:#ffffff95;color:#143f34;font-size:22px;margin-left:auto}
+#bp-review .bp-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+#bp-review section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:14px;border:1px solid #fff;background:#ffffff85;border-radius:18px}
+#bp-review section+section{margin-top:10px}
+#bp-review section.bp-active{border-color:#6aa88f;background:#ffffffbc}
+#bp-review .bp-line,#bp-review :is(.bp-title,.bp-category,.bp-note,.bp-goalId,.bp-warn){grid-column:1/-1}
+#bp-review label{display:grid;gap:5px;font-size:12px;font-weight:500;min-width:0;color:#365b4f}
+#bp-review .bp-line b{font-size:13px;text-align:center;line-height:26px;width:26px;background:#d7eee3;border-radius:50%}
+#bp-review .bp-line label{display:flex;align-items:center;gap:10px}
+#bp-review .bp-drop{margin-left:auto;padding:0 8px}
+#bp-review :is(input,select){font:inherit;font-size:14px;width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border-radius:12px;background:#f5f9f6;color:#142f26;border:1px solid #17443122}
+#bp-review .bp-line select{width:auto;min-height:36px;background:#def1e9;color:#13503e;border:none;font-weight:600}
+#bp-review footer{justify-content:end}
+#bp-review footer button{font-size:14px;min-height:42px;padding-inline:18px}
+#bp-follow{border:1px solid #16493425;background:white}
+#bp-error,.bp-warn{color:#8c341f;font-size:13px}
+@media(max-width:640px){#bp-ask{width:94%;margin:8px auto 12px}#bp-ask .bp-try span{display:none}#bp-ask input,#bp-review :is(input,select),#bp-review #bp-follow input{font-size:16px}#bp-review{padding:14px;max-height:90dvh}#bp-review section{padding:10px;gap:8px}#bp-review h2{font-size:23px}#bp-review :is(input,select){padding:7px}#bp-review header>svg{display:none}}
+@media(prefers-reduced-motion:no-preference){#bp-review[open]{animation:bp-rise .28s cubic-bezier(.2,.8,.2,1)}@keyframes bp-rise{from{opacity:.15;transform:translateY(14px) scale(.985)}}}
