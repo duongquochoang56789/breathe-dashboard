@@ -32,8 +32,7 @@ function monday(key) {
   return offsetDate(key,-((calendarDate(key).getDay()+6)%7));
 }
 function plannerDate() {
-  const current = dateKey(new Date());
-  return current < "2027-01-01" ? "2027-01-01" : current > "2027-12-31" ? "2027-12-31" : current;
+  return localDay();
 }
 function text(value="") {
   return String(value ?? "").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
@@ -314,6 +313,7 @@ function showEditor(kind,id,parent) {
   if (kind==="vision") fields += `<label>Ảnh (tùy chọn)<input name="photo" type="file" accept="image/*"></label>
     ${values.photo?'<label class="row"><span>Bỏ ảnh đang dùng</span><input style="width:20px;min-height:20px" name="removePhoto" type="checkbox"></label>':""}`;
   if (kind==="task") fields += field("Ngày (bỏ trống nếu chưa xếp lịch)","date",values.date??(route()==="tasks" && taskDate || selectedDate),"date") +
+    field("Giờ nhắc khi có ngày · Việt Nam","reminderTime",values.reminderTime||(item?"09:00":state.profile?.focusTime||"09:00"),"time",true) +
     `<label>Mục tiêu liên quan<select name="goalId"><option value="">Không gắn mục tiêu</option>${state.goals.map(goal=>`<option value="${text(goal.id)}" ${goal.id===values.goalId?"selected":""}>${text(goal.title)}</option>`).join("")}</select></label>`;
   editor.innerHTML = `<div class="row"><span aria-hidden="true" class="aim">◎</span><h2 id="form-title">${item?"Sửa":"Thêm"} ${names[kind]}</h2><button type="button" class="btn cross" aria-label="Đóng" data-command="close-editor">×</button></div>
     <form class="form"><div class="sheet-fields">${fields}</div><div class="tools"><p class="form-error" role="alert"></p>${item?'<button class="btn danger" data-command="delete" type="button">Xóa</button>':""}
@@ -376,6 +376,7 @@ editor.addEventListener("submit",async event=>{
     }
     if (kind==="task") {
       record.date = data.get("date");
+      record.reminderTime = data.get("reminderTime")||"09:00";
       record.goalId = data.get("goalId");
       record.done ??= false;
     }
