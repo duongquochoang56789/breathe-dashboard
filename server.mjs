@@ -1,7 +1,7 @@
 import {createServer} from 'node:http';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFile,mkdir} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join,isAbsolute} from 'node:path';
 import {createStore} from './auth.mjs';
 
 const cap=12*1024*1024;
@@ -145,9 +145,18 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     spotifyClientId:process.env.SPOTIFY_CLIENT_ID||'',
     googleClientId:process.env.GOOGLE_CLIENT_ID||''
   };
-  const dir=new URL('./data/',import.meta.url);
-  await mkdir(dir,{recursive:true,mode:0o700});
-  const dbPath=fileURLToPath(new URL('workspace.sqlite',dir));
+  // Managed hosts: BREATHE_DATA_DIR must be absolute; DB and backups live there.
+  const envDataDir=String(process.env.BREATHE_DATA_DIR||'').trim();
+  if(envDataDir&&!isAbsolute(envDataDir)){
+    console.error('BREATHE_DATA_DIR phải là đường dẫn tuyệt đối.');
+    process.exit(1);
+  }
+  const dataDir=envDataDir||fileURLToPath(new URL('./data/',import.meta.url));
+  // Managed hosts: bind publicly only with explicit HTTPS PUBLIC_ORIGIN and ALLOW_LOCAL_ORIGIN=0.
+  const securePublicOrigin=configuredOrigins.length>0&&configuredOrigins.every(o=>o.startsWith('https://'));
+  const bind=process.env.BREATHE_BIND==='0.0.0.0'&&securePublicOrigin&&!allowLocal?'0.0.0.0':'127.0.0.1';
+  await mkdir(dataDir,{recursive:true,mode:0o700});
+  const dbPath=join(dataDir,'workspace.sqlite');
   const app=createApp({origin:primaryOrigin,allowedOrigins:origins,publicConfig,dbPath});
   const cmd=process.argv[2];
   try{
@@ -172,8 +181,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
       console.log(JSON.stringify(users,null,2));
       app.close();
     }else if(cmd==='backup'){
-      const backupsDir=fileURLToPath(new URL('./backups/',import.meta.url));
-      const dest=process.argv[3]||join(backupsDir,`workspace-${timestampForBackup()}.sqlite`);
+      const dest=process.argv[3]||join(envDataDir?join(dataDir,'backups'):fileURLToPath(new URL('./backups/',import.meta.url)),`workspace-${timestampForBackup()}.sqlite`);
       const saved=app.backup(dest);
       console.log(saved);
       app.close();
@@ -217,7 +225,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
         }catch{res.writeHead(400);res.end();}
       });
       server.on('error',e=>{console.error(e.message);process.exitCode=1;});
-      server.listen(port,'127.0.0.1',()=>console.log('Breathe · '+app.allowedOrigins.join(' , ')));
+      server.listen(port,bind,()=>console.log('Breathe · '+app.allowedOrigins.join(' , ')));
       server.on('close',app.close);
     }
   }catch(err){
