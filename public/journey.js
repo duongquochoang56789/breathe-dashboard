@@ -9,9 +9,11 @@ globalThis.BreatheJourney=(()=>{
   const validDay=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(stamp(d))&&day(d,0)===d;
   const validTime=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t||"");
   const at=(d,t)=>Date.parse(d+"T"+t+":00+07:00");
-  const words={một:1,hai:2,ba:3,bốn:4,năm:5,sáu:6,bảy:7,tám:8,chín:9,mười:10};
   function interpret(input,today){
-    const phrase=String(input||"").trim().replace(/\b(trong|sau)\s+(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(tuần|tháng|ngày)/giu,(_,a,n,u)=>a+" "+words[n.toLowerCase()]+" "+u);
+    // Preserve the native multi-item review; never swallow a second command.
+    const raw=String(input||"").trim();
+    if(BreathePlanner.splitInput(raw).length!==1)return null;
+    const phrase=BreathePlanner.normalizeDuration(raw);
     if(!/(trong|sau)\s+(\d+)\s+(tháng|tuần)|\b(?:mục tiêu|kế hoạch)\b/iu.test(phrase))return null;
     const timing=BreathePlanner.timing(phrase,today);
     if(timing.invalid||!timing.date||stamp(timing.date)-stamp(today)<14*DAY)return null;
@@ -22,7 +24,7 @@ globalThis.BreatheJourney=(()=>{
   function prefs(p={}){
     const days=[...new Set((Array.isArray(p.days)?p.days:[]).map(Number))].filter(x=>Number.isInteger(x)&&x>=0&&x<7).sort((a,b)=>a-b);
     if(!days.length||!validTime(p.time))throw Error("Chọn ngày rảnh và giờ bắt đầu.");
-    return {days,time:p.time,sessions:Math.min(days.length,Math.max(1,Number(p.sessions)||2)),minutes:[15,25,30,45,60].includes(Number(p.minutes))?Number(p.minutes):25};
+    return {days,time:p.time,sessions:Math.min(days.length,Math.max(1,Math.round(Number(p.sessions)||2))),minutes:[15,25,30,45,60].includes(Number(p.minutes))?Number(p.minutes):25};
   }
   function slots({start,due,availability,tasks=[],busy=[],avoid=[],goalId=""}){
     const p=prefs(availability);
@@ -71,12 +73,29 @@ globalThis.BreatheJourney=(()=>{
   function repair({state,goal,today,busy}){
     const p=progress(state,goal,today),j=goal.journey;
     // A missed session is never completed by inference, and no two sessions are placed on the same day.
-    const occupied=p.rows.filter(t=>t.done||t.date>=today).map(t=>t.date);
-    if(!p.missed.length)return {moves:[],remaining:0};
-    if(goal.due<=today)return {moves:[],remaining:p.missed.length};
-    const candidates=slots({start:day(today,1),due:goal.due,availability:j.availability,tasks:state.tasks.filter(t=>!p.missed.some(m=>m.id===t.id)),busy,avoid:occupied,goalId:goal.id});
+    const retained=p.rows.filter(t=>t.done||t.date>=today);
+    const occupied=retained.map(t=>t.date);
+    if(!p.missed.length)return {moves:[],remaining:0,loads:[]};
+    if(goal.due<=today)return {moves:[],remaining:p.missed.length,loads:[]};
+    const availability=prefs(j.availability);
+    const weekOf=d=>Math.floor((stamp(d)-stamp(j.start))/(7*DAY))+1;
+    const counts={};
+    for(const t of retained)if(validDay(t.date))counts[weekOf(t.date)]=(counts[weekOf(t.date)]||0)+1;
     const missed=[...p.missed].sort((a,b)=>a.date.localeCompare(b.date));
-    return {moves:missed.slice(0,candidates.length).map((t,i)=>({id:t.id,from:t.date,date:candidates[i].date,reminderTime:candidates[i].time,title:t.title})),remaining:Math.max(0,missed.length-candidates.length)};
+    const missedIds=new Set(missed.map(t=>t.id));
+    const candidates=slots({start:day(today,1),due:goal.due,availability,tasks:state.tasks.filter(t=>!missedIds.has(t.id)),busy,avoid:occupied,goalId:goal.id});
+    const loads=new Map(),moves=[];
+    for(const c of candidates){
+      if(moves.length===missed.length)break;
+      const week=weekOf(c.date),before=counts[week]||0;
+      if(before>=availability.sessions)continue;
+      if(!loads.has(week))loads.set(week,{week,before,after:before,limit:availability.sessions});
+      counts[week]=before+1;loads.get(week).after=counts[week];
+      const t=missed[moves.length];
+      moves.push({id:t.id,from:t.date,date:c.date,reminderTime:c.time,title:t.title});
+    }
+    return {moves,remaining:missed.length-moves.length,loads:[...loads.values()]};
   }
   return {interpret,slots,create,progress,repair,day,validDay,norm};
 })();
+
