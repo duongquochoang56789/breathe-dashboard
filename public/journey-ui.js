@@ -79,8 +79,8 @@
    layout("Hôm nay mình đi đến đâu rồi?",selector+(g?
     '<div class="bj-summary"><strong>'+p.done.length+'/'+p.rows.length+'</strong><span>đã hoàn thành</span><progress max="'+(p.rows.length||1)+'" value="'+p.done.length+'"></progress><span>'+p.missed.length+' buổi chưa làm · '+p.future.length+' chưa hoàn thành sắp tới</span></div>'+
     '<p class="bj-note">Hạn mục tiêu: '+text(g.due)+' · Ngày rảnh: '+g.journey.availability.days.map(i=>labelDays[i]).join(", ")+' · '+text(g.journey.availability.time)+'</p>'+
-    (p.missed.length?'<div class="bj-repair"><p>Không sao nếu mình bỏ lỡ một buổi. Breathe chỉ đề xuất chuyển buổi cũ sang ngày rảnh còn lại, không tự đánh dấu hoàn thành.</p>'+
-    (proposal.moves.length?'<div class="bj-scroll">'+proposal.moves.map(m=>'<div class="bj-row"><time>'+text(m.from)+' → '+text(m.date)+'</time><span>'+text(m.title)+'</span></div>').join("")+'</div><button type="button" class="btn primary" data-bj="repair">Áp dụng '+proposal.moves.length+' lịch mới</button>':"")+
+    (p.missed.length?'<div class="bj-repair"><p>Không sao nếu mình bỏ lỡ một buổi. Breathe chỉ đề xuất chuyển buổi cũ sang ngày rảnh còn lại, tối đa số buổi mỗi tuần đã chọn. Không tự đánh dấu hoàn thành.</p>'+
+    (proposal.moves.length?'<p class="bj-note">'+proposal.loads.map(l=>'Tuần '+l.week+': '+l.before+' → '+l.after+'/'+l.limit+' buổi').join(' · ')+'</p><div class="bj-scroll">'+proposal.moves.map(m=>'<div class="bj-row"><time>'+text(m.from)+' → '+text(m.date)+'</time><span>'+text(m.title)+'</span></div>').join("")+'</div><button type="button" class="btn primary" data-bj="repair">Áp dụng '+proposal.moves.length+' lịch mới</button>':"")+
     (proposal.remaining?'<p class="bj-note">'+proposal.remaining+' buổi chưa có chỗ phù hợp; giữ nguyên để bạn đổi ngày hoặc hạn.</p>':"")+'</div>':'<p class="bj-note">'+(p.rows.length===p.done.length?"Xong các buổi đã lên kế hoạch. Bạn hãy tự đối chiếu với kết quả mục tiêu.":"Hãy tiếp tục từng bước. Breathe nhớ tiến độ qua các việc bạn đánh dấu.")+'</p>'):
     '<p>Chia một mục tiêu dài hạn thành những buổi nhỏ để bắt đầu, rồi Breathe theo dõi tiến độ cùng bạn.</p>')+
     '<p role="alert"></p><footer><button type="button" class="btn primary" data-bj="new">Tạo hành trình mới</button></footer>');
@@ -92,7 +92,7 @@
      const live=state.goals.find(x=>x.id===g.id);
      if(!live)return overview();
      const fresh=J.repair({state,goal:live,today:localDay(),busy:busy()});
-     if(JSON.stringify(fresh.moves)!==JSON.stringify(proposal.moves)){overview(g.id);return}
+     if(JSON.stringify(fresh)!==JSON.stringify(proposal)){overview(g.id);return}
      const moves=new Map(fresh.moves.map(m=>[m.id,m]));
      if(update(next=>{for(const t of next.tasks){const m=moves.get(t.id);if(m&&!t.done&&t.date===m.from){t.journeyPreviousDate=t.date;t.date=m.date;t.reminderTime=m.reminderTime}}})){
        alertToast("Đã cập nhật lịch, giữ nguyên việc hoàn thành.");overview(g.id);
@@ -116,3 +116,4 @@
  new MutationObserver(()=>{if(!ready()||owner&&owner!==who())close();refreshBadge()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-ready"]});
  new MutationObserver(()=>{if(dialog.open&&(!ready()||owner!==who()))close();refreshBadge()}).observe(main,{childList:true});refreshBadge();
 })();
+
