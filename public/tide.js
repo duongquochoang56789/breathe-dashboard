@@ -110,6 +110,10 @@ function mergeWorkspace(base,remote,local){
  }
  flow.log=mergeLog(rf.log,lf.log);
  flow.appointments=mergeIdArray(bf.appointments,rf.appointments,lf.appointments);
+ flow.assistantJobs=mergeIdArray(bf.assistantJobs,rf.assistantJobs,lf.assistantJobs,(_b,r,l)=>{
+  const rt=Number(r?.updatedAt)||0,lt=Number(l?.updatedAt)||0;
+  return cloneSnap(lt===rt?(l?.dismissed?l:r?.dismissed?r:l):lt>rt?l:r)
+ });
  if(Array.isArray(rf.alerted)||Array.isArray(lf.alerted))flow.alerted=mergeAlerted(rf.alerted,lf.alerted);
  return {planner,flow};
 }
@@ -308,7 +312,7 @@ function tideTick(){
  if(sToken&&!readingS&&now>=nextSpotify){readingS=true;nextSpotify=now+(flow.until?5500:15000);
  spotifyRequest("",true).catch(()=>{player={};nextSpotify=Math.max(nextSpotify,Date.now()+30000)}).finally(()=>{readingS=false;paintTide();const box=main.querySelector(".sound");if(box){box.querySelector('h3').textContent=player.title||"Nhạc tập trung";box.querySelector("p").textContent=player.note||"Chưa nhận được trạng thái.";const b=box.querySelector('[data-link="toggle"]');if(b)b.textContent=player.playing?"Tạm dừng":"Phát tiếp"}})}
  if(gToken&&!readingG&&now>=nextGoogle){readingG=true;nextGoogle=now+120000;syncGoogle().catch(()=>{agenda=snapshot;tideMessage("Chưa cập nhật được lịch Google.")}).finally(()=>readingG=false)}
- const seen=flow.alerted||[],due=tideEvents().filter(x=>x.at>=now-30000&&x.at-now<=600000&&!seen.includes((x.id||"google")+":"+x.at));
+ const seen=flow.alerted||[],due=tideEvents().filter(x=>(!x.id||!window.BreatheAssistantReady)&&x.at>=now-30000&&x.at-now<=600000&&!seen.includes((x.id||"google")+":"+x.at));
  if(due.length){flow.alerted=[...seen,...due.map(x=>(x.id||"google")+":"+x.at)].slice(-150);storeFlow();tideMessage(due.map(x=>x.title+" · "+clockVN(x.at)).join(" / "))}
 }
 function reminders(){
@@ -345,3 +349,264 @@ if('IntersectionObserver' in window)new IntersectionObserver(a=>{visible=a[0].is
 if('ResizeObserver' in window)new ResizeObserver(wake).observe(root);
 document.addEventListener('visibilitychange',wake);reduce.addEventListener?.('change',wake);bg.onload=()=>{sea.style.backgroundImage='url('+bg.src+')';wake()};bg.src=getComputedStyle(sea).backgroundImage.slice(5,-2);
 }
+
+// Assistant runs after the existing planner scripts have initialized.
+document.addEventListener('DOMContentLoaded',()=>{
+/* Breathe Assistant — local rule-based reminder and planner, no external AI call. */
+(function(){
+'use strict';
+const core=(function buildAssistantCore(){
+  "use strict";
+  const zone="Asia/Ho_Chi_Minh",dayMs=86400000,minute=60000;
+  const localDay=ms=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(ms);
+  const localStamp=ms=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(ms).replace(" ","T");
+  const label=ms=>new Intl.DateTimeFormat("vi-VN",{timeZone:zone,dateStyle:"short",timeStyle:"short"}).format(ms);
+  const clean=value=>String(value??"").trim().slice(0,160);
+  const parseStamp=value=>{
+    if(typeof value!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value))return NaN;
+    const at=Date.parse(value+":00+07:00");
+    return Number.isFinite(at)&&localStamp(at)===value?at:NaN;
+  };
+  const validTime=at=>typeof at==="number"&&Number.isFinite(at)&&at>=946684800000&&at<4102444800000;
+  const validId=id=>typeof id==="string"&&id.length>0&&id.length<=300;
+  const idFor=(kind,id,at)=>JSON.stringify([kind,String(id),at]);
+  const make=(kind,id,title,at,now,sourceAt=at)=>({id:idFor(kind,id,at),kind,title:clean(title),dueAt:at,sourceAt,snoozeAt:0,announcedFor:0,dismissed:false,updatedAt:now});
+  const sanitize=r=>{
+    if(!r||!validId(r.id)||!["task","appointment","manual"].includes(r.kind)||!validTime(r.dueAt)||!clean(r.title))return null;
+    return {id:r.id,kind:r.kind,title:clean(r.title),dueAt:r.dueAt,sourceAt:validTime(r.sourceAt)?r.sourceAt:r.dueAt,
+      snoozeAt:validTime(r.snoozeAt)?r.snoozeAt:0,announcedFor:validTime(r.announcedFor)?r.announcedFor:0,dismissed:r.dismissed===true,updatedAt:validTime(r.updatedAt)?r.updatedAt:r.dueAt};
+  };
+  const effective=r=>r.snoozeAt||r.dueAt;
+  function reconcile(planner,flow,now){
+    const old=Array.isArray(flow?.assistantJobs)?flow.assistantJobs.map(sanitize).filter(Boolean):[];
+    const existing=new Map(old.map(r=>[r.id,r]));
+    const result=new Map();
+    for(const r of old)if(r.kind==="manual"&&(!r.dismissed||r.updatedAt>=now-30*dayMs))result.set(r.id,r);
+    function add(r){
+      if(!r.title||!validTime(r.dueAt)||r.dueAt<now-30*dayMs||r.dueAt>now+366*dayMs)return;
+      const p=existing.get(r.id);
+      result.set(r.id,p&&p.kind===r.kind?{...p,title:r.title,sourceAt:r.sourceAt}:r);
+    }
+    for(const t of (Array.isArray(planner?.tasks)?planner.tasks:[])){
+      if(!t||t.done||!validId(t.id)||!clean(t.title))continue;
+      const at=parseStamp(String(t.date??"")+"T09:00");
+      if(validTime(at))add(make("task",t.id,t.title,at,now));
+    }
+    for(const a of (Array.isArray(flow?.appointments)?flow.appointments:[])){
+      if(!a||!validId(a.id)||!validTime(a.at)||!clean(a.title))continue;
+      add(make("appointment",a.id,a.title,a.at-10*minute,now,a.at));
+    }
+    return [...result.values()].sort((a,b)=>effective(a)-effective(b)||a.id.localeCompare(b.id));
+  }
+  function summarize(planner,flow,jobs,now){
+    const today=localDay(now);
+    const tasks=(Array.isArray(planner?.tasks)?planner.tasks:[]).filter(t=>t&&!t.done&&clean(t.title));
+    const dated=tasks.filter(t=>typeof t.date==="string"&&validTime(parseStamp(t.date+"T09:00")));
+    const late=dated.filter(t=>t.date<today).sort((a,b)=>a.date.localeCompare(b.date));
+    const daily=dated.filter(t=>t.date===today);
+    const upcoming=dated.filter(t=>t.date>today).sort((a,b)=>a.date.localeCompare(b.date));
+    const appointments=(Array.isArray(flow?.appointments)?flow.appointments:[]).filter(a=>a&&validTime(a.at)&&a.at>=now&&clean(a.title)).sort((a,b)=>a.at-b.at);
+    const active=jobs.filter(r=>!r.dismissed).sort((a,b)=>effective(a)-effective(b));
+    return {late,daily,upcoming,undated:tasks.filter(t=>!dated.includes(t)),appointments,due:active.filter(r=>effective(r)<=now),future:active.filter(r=>effective(r)>now)};
+  }
+  function mark(jobs,id,action,now,minutes){
+    return jobs.map(r=>{
+      if(r.id!==id||r.dismissed)return r;
+      if(action==="dismiss")return {...r,dismissed:true,updatedAt:now};
+      if(action==="snooze"&&[5,15,30].includes(minutes)&&effective(r)<=now)return {...r,snoozeAt:now+minutes*minute,announcedFor:0,updatedAt:now};
+      if(action==="announce"&&effective(r)<=now&&r.announcedFor!==effective(r))return {...r,announcedFor:effective(r),updatedAt:now};
+      return r;
+    });
+  }
+  function addManual(jobs,title,at,now,uid){
+    title=clean(title);
+    if(!title||!validTime(at)||at<=now||at>now+366*dayMs)return {error:"Nhập nội dung và thời điểm trong 366 ngày tới."};
+    if(jobs.filter(r=>r.kind==="manual"&&!r.dismissed).length>=120)return {error:"Tối đa 120 lời nhắc cá nhân đang hoạt động."};
+    if(!validId(uid))return {error:"Chưa tạo được mã lời nhắc."};
+    const row=make("manual",uid,title,at,now);
+    return {jobs:[...jobs,row].sort((a,b)=>effective(a)-effective(b)||a.id.localeCompare(b.id)),row};
+  }
+  function answer(question,data){
+    const q=clean(question).toLocaleLowerCase("vi");
+    const normalize=q.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
+    if(/nhac|bao thuc/.test(normalize))return "Để tạo lời nhắc chính xác, nhập nội dung và giờ Việt Nam trong mục “Lời nhắc mới” bên dưới. Em sẽ giữ lời nhắc trên thiết bị hoặc trong tài khoản hiện tại.";
+    if(/lich|hen|hop/.test(normalize))return data.appointments.length?"Lịch sắp tới:\n"+data.appointments.slice(0,5).map(a=>"• "+label(a.at)+" — "+clean(a.title)).join("\n"):"Chưa có cuộc hẹn cá nhân sắp tới. Anh có thể thêm lịch ở dashboard.";
+    if(/qua han|sap den han|deadline/.test(normalize)){
+      const list=[...data.late,...data.daily,...data.upcoming];
+      return list.length?"Việc theo thời hạn:\n"+list.slice(0,6).map(t=>"• "+clean(t.title)+" · "+t.date).join("\n"):"Chưa có công việc chưa hoàn thành nào có hạn. Hãy đặt ngày cho việc quan trọng.";
+    }
+    const plan=[...data.late,...data.daily,...data.upcoming,...data.undated].slice(0,3);
+    if(!plan.length)return "Chưa có công việc đang mở. Anh có thể thêm việc đầu tiên, đặt ngày hoàn thành rồi quay lại đây.";
+    return "Gợi ý thứ tự ưu tiên từ dữ liệu hiện có:\n"+plan.map((t,i)=>(i+1)+". "+clean(t.title)+(t.date?" · "+t.date:"")).join("\n")+"\nBắt đầu bằng một phiên tập trung 25 phút cho việc đầu tiên. Đây là gợi ý theo quy tắc, chưa sử dụng mô hình AI.";
+  }
+  return {localDay,localStamp,label,parseStamp,reconcile,summarize,mark,addManual,effective,answer,clean};
+})();
+(function mountBreatheAssistant(core){
+  "use strict";
+  if(document.getElementById("breathe-assistant"))return;
+  const style=document.createElement("style");
+  style.textContent=`
+#ba-launch{position:fixed;right:clamp(14px,3vw,34px);bottom:max(18px,env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 17px 7px 8px;border:1px solid #ffffffc9;border-radius:999px;color:#143f34;background:linear-gradient(135deg,#f9fffbec,#cfe9dec7 70%,#fff6e1d1);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);box-shadow:inset 0 1px 1px white,0 10px 28px #153e3733;font:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;transition:transform .24s cubic-bezier(.19,1,.22,1),box-shadow .24s;overflow:visible}
+#ba-launch[hidden]{display:none!important}
+#ba-launch:hover{transform:translateY(-3px);box-shadow:inset 0 1px 1px white,0 15px 35px #153e3741}
+#ba-launch:active{transform:scale(.97)}
+.ba-orb{position:relative;display:grid;place-items:center;flex:none;width:37px;height:37px;border:1px solid #b7f5d9;border-radius:50%;color:white;font-size:23px;line-height:1;background:radial-gradient(ellipse at 25% 10%,#f0fff0 0%,#bcecd8 17%,#43a891 42%,#075745 82%);box-shadow:inset 0 -2px 5px #083f3a66,0 4px 9px #176b5329;text-shadow:0 1px 2px #06432a4d}
+.ba-count{font-size:11px;min-width:23px;height:23px;padding:0 5px;border-radius:20px;display:grid;place-items:center;background:#0e5d49;color:white;font-weight:600}
+.ba-count[hidden]{display:none}
+#breathe-assistant{position:fixed;margin:0;inset:auto max(14px,3vw) max(14px,env(safe-area-inset-bottom)) auto;width:min(470px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:0;box-sizing:border-box;border:1px solid #fffffff0;border-radius:30px;color:#153f35;background:radial-gradient(ellipse at 100% 0,#fffef5cf,transparent 45%),linear-gradient(155deg,#f0fff2e8,#f9fbf4d9 66%,#edf8eddc);backdrop-filter:blur(28px) saturate(144%);-webkit-backdrop-filter:blur(28px) saturate(144%);box-shadow:inset 0 1px 0 white,inset 0 -1px 0 #ffffff85,0 22px 75px #052f3b47;overflow:hidden}
+#breathe-assistant:not([open]){display:none}
+#breathe-assistant[open]{display:flex;flex-direction:column;animation:ba-in .36s cubic-bezier(.19,1,.22,1) both}
+#breathe-assistant::backdrop{background:#0e362e26;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+@keyframes ba-in{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:none}}
+#breathe-assistant *{box-sizing:border-box}
+#breathe-assistant .ba-head{display:flex;align-items:center;gap:12px;padding:20px 20px 15px;border-bottom:1px solid #28644816;flex:none}
+#breathe-assistant .ba-head .ba-orb{width:43px;height:43px}
+#breathe-assistant .ba-head h2{margin:0;font:italic 600 29px/1.04 "Cormorant Garamond",Georgia,serif;letter-spacing:-.03em}
+#breathe-assistant .ba-head p{margin:4px 0 0;font-size:11px;color:#386858}
+#breathe-assistant .ba-close{margin-left:auto;width:38px;height:38px;flex:none;padding:0;font-size:20px}
+#breathe-assistant .ba-scroll{padding:16px 20px 20px;overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;scrollbar-color:#326c5744 transparent}
+#breathe-assistant .ba-hero{border-radius:23px;padding:18px;color:#fafff9;background:linear-gradient(150deg,#0c574ad9,#0d7568ba),url("assets/shore.jpg") center 25%/cover;box-shadow:inset 0 1px 0 #ffffff7a,0 7px 20px #0a554333;border:1px solid #ffffffad}
+#breathe-assistant .ba-hero h3{font:italic 500 26px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 12px}
+#breathe-assistant .ba-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#breathe-assistant .ba-metric{border-top:1px solid #ffffff45;padding-top:8px;overflow-wrap:anywhere}
+#breathe-assistant .ba-metric b{display:block;font-size:24px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums}
+#breathe-assistant .ba-metric span{display:block;font-size:11px;color:#e8fff4;margin-top:4px}
+#breathe-assistant .ba-section{margin-top:17px}
+#breathe-assistant .ba-section h3{font-weight:600;font-size:14px;margin:0 0 9px;letter-spacing:-.02em}
+#breathe-assistant .ba-note{font-size:11px;line-height:1.5;color:#426d60;margin:8px 0 0}
+#breathe-assistant .ba-list{display:grid;gap:6px}
+#breathe-assistant .ba-job{padding:11px 12px;border:1px solid #ffffffdc;border-radius:15px;background:#ffffff88;box-shadow:inset 0 1px 0 #fff,0 3px 10px #153e350c;overflow-wrap:anywhere}
+#breathe-assistant .ba-job p{font-size:13px;font-weight:600;line-height:1.4;margin:0}
+#breathe-assistant .ba-job small{display:block;color:#497568;font-size:11px;margin-top:3px}
+#breathe-assistant .ba-actions,#breathe-assistant .ba-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#breathe-assistant button{font:inherit;cursor:pointer;color:#174c3d;border:1px solid #196a501e;border-radius:999px;background:#ffffffad;padding:8px 12px;transition:transform .16s,background .16s;line-height:1.2}
+#breathe-assistant button:hover{background:#ffffffed;transform:translateY(-1px)}
+#breathe-assistant button:active{transform:scale(.97)}
+#breathe-assistant button:focus-visible,#ba-launch:focus-visible,#breathe-assistant input:focus-visible{outline:2px solid #1b8a6b;outline-offset:2px}
+#breathe-assistant .ba-actions button,#breathe-assistant .ba-chips button{font-size:11px}
+#breathe-assistant .ba-primary{background:#0b5b47;color:white;border-color:#0b5b47;white-space:nowrap}
+#breathe-assistant .ba-primary:hover{background:#126c56}
+#breathe-assistant .ba-reply{white-space:pre-line;overflow-wrap:anywhere;padding:13px 14px;margin:10px 0 0;background:#ffffff9c;border:1px solid #fff;border-radius:17px;font-size:13px;line-height:1.6;min-height:55px}
+#breathe-assistant form{margin:10px 0 0;display:grid;gap:9px}
+#breathe-assistant label{display:grid;gap:5px;font:inherit;font-size:12px;font-weight:500;line-height:1.4}
+#breathe-assistant input{width:100%;min-width:0;color:#1d4d40;font:inherit;font-size:13px;padding:11px 13px;background:#ffffffb5;border:1px solid #245f442a;border-radius:12px;height:auto;box-shadow:inset 0 1px 1px #fff}
+#breathe-assistant .ba-input{display:flex;align-items:stretch;gap:7px}
+#breathe-assistant .ba-input input{flex:1}
+#breathe-assistant .ba-form-actions{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#breathe-assistant .ba-error{font-size:12px;color:#963e37;margin:0}
+#breathe-assistant .ba-empty{color:#527565;font-size:12px;padding:8px 0;margin:0}
+#breathe-assistant .ba-footer{flex:none;padding:11px 20px 14px;border-top:1px solid #2d6a4a1b;background:#fff9;color:#4e7164;font-size:11px;line-height:1.45}
+@media(max-width:540px){#ba-launch{bottom:max(12px,env(safe-area-inset-bottom));right:12px;font-size:12px}#breathe-assistant{inset:auto 6px 6px;width:calc(100% - 12px);max-height:calc(100dvh - 12px);border-radius:24px}#breathe-assistant .ba-scroll{padding:14px}#breathe-assistant .ba-head{padding:14px}#breathe-assistant .ba-footer{padding:10px 14px}}
+@media(prefers-reduced-motion:reduce){#ba-launch,#breathe-assistant,#breathe-assistant *{animation:none!important;transition:none!important}}
+`;
+  document.head.append(style);
+  const launch=document.createElement("button");
+  launch.id="ba-launch";launch.type="button";launch.hidden=true;launch.setAttribute("aria-haspopup","dialog");launch.setAttribute("aria-controls","breathe-assistant");
+  launch.innerHTML='<span class="ba-orb" aria-hidden="true">✧</span><span>Trợ lý</span><span class="ba-count" hidden></span>';
+  const dialog=document.createElement("dialog");
+  dialog.id="breathe-assistant";dialog.setAttribute("aria-labelledby","ba-title");
+  dialog.innerHTML=`
+  <header class="ba-head"><span class="ba-orb" aria-hidden="true">✧</span><div><h2 id="ba-title">Breathe Assistant</h2><p>Trợ lý cá nhân · Chế độ theo quy tắc</p></div><button type="button" class="ba-close" aria-label="Đóng trợ lý">×</button></header>
+  <div class="ba-scroll">
+    <section class="ba-hero" aria-label="Tổng quan hôm nay"><h3>Nhịp của anh, hôm nay.</h3><div class="ba-metrics"><div class="ba-metric"><b id="ba-today">0</b><span>Việc hôm nay</span></div><div class="ba-metric"><b id="ba-late">0</b><span>Quá hạn</span></div><div class="ba-metric"><b id="ba-due">0</b><span>Đang nhắc</span></div></div></section>
+    <section class="ba-section"><h3>Đến giờ nhắc</h3><div class="ba-list" id="ba-inbox"></div></section>
+    <section class="ba-section"><h3>Sắp tới</h3><div class="ba-list" id="ba-next"></div></section>
+    <section class="ba-section"><h3>Hỏi trợ lý</h3><div class="ba-chips"><button type="button" data-question="Hôm nay làm gì?">Lên kế hoạch</button><button type="button" data-question="Việc sắp đến hạn">Việc sắp đến hạn</button><button type="button" data-question="Lịch sắp tới">Lịch sắp tới</button></div>
+      <div class="ba-reply" id="ba-reply" role="status">Em sẽ giúp sắp xếp những việc anh đã lưu. Chọn một câu hỏi để bắt đầu.</div>
+      <form id="ba-chat"><label for="ba-question">Câu hỏi</label><div class="ba-input"><input id="ba-question" maxlength="160" required placeholder="Hôm nay nên làm gì?"><button class="ba-primary">Gửi</button></div></form>
+      <p class="ba-note">Chế độ hiện tại trả lời từ dữ liệu trong Breathe, không gọi mô hình AI hoặc gửi dữ liệu ra ngoài.</p></section>
+    <section class="ba-section"><h3>Lời nhắc mới</h3><form id="ba-manual"><label>Nội dung<input name="title" maxlength="160" required placeholder="Ví dụ: Gửi báo cáo"></label><label>Thời điểm · giờ Việt Nam<input name="at" type="datetime-local" required></label><div class="ba-form-actions"><p class="ba-error" id="ba-error" role="alert"></p><button class="ba-primary">Thêm lời nhắc</button></div></form></section>
+  </div>
+  <footer class="ba-footer" id="ba-mode"></footer>`;
+  document.body.append(launch,dialog);
+  const get=s=>dialog.querySelector(s);
+  const manual=get("#ba-manual");
+  const esc=v=>String(v??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
+  const ready=()=>!hosted||(!locked&&!!currentUser&&document.documentElement.dataset.ready==="yes");
+  let lastView="",lastUser=null,lastData=null;
+  function setJobs(jobs){
+    if(!ready())return false;
+    if(JSON.stringify(flow.assistantJobs||[])===JSON.stringify(jobs))return true;
+    flow.assistantJobs=jobs;
+    storeFlow();
+    return true;
+  }
+  function jobMarkup(r,due){
+    const when=core.label(core.effective(r));
+    const kind=r.kind==="task"?"Công việc":r.kind==="appointment"?"Lịch cá nhân":"Lời nhắc riêng";
+    const action=due?'<button type="button" data-job="'+esc(r.id)+'" data-action="snooze">Hoãn 5 phút</button><button type="button" data-job="'+esc(r.id)+'" data-action="snooze15">15 phút</button>':'';
+    return '<article class="ba-job"><p>'+esc(r.title)+'</p><small>'+esc(kind+" · "+when+(r.snoozeAt?" · Đã hoãn":""))+'</small><div class="ba-actions">'+action+'<button type="button" data-job="'+esc(r.id)+'" data-action="dismiss">'+(due?"Đã xem":"Bỏ lời nhắc")+'</button></div></article>';
+  }
+  function refresh(notify=true){
+    launch.hidden=!ready();
+    if(launch.hidden){if(dialog.open)dialog.close();lastData=null;lastView="";return}
+    const account=hosted?currentUser.id:"local";
+    if(lastUser!==account){
+      lastUser=account;lastView="";get("#ba-reply").textContent="Chọn một câu hỏi để bắt đầu.";get("#ba-question").value="";manual.reset();
+    }
+    const now=Date.now();
+    let jobs=core.reconcile(state,flow,now);
+    const due=core.summarize(state,flow,jobs,now).due;
+    if(notify&&!document.hidden){
+      const newly=due.filter(r=>r.announcedFor!==core.effective(r));
+      if(newly.length){
+        // A calendar alert might have been displayed before this script initialized.
+        const unseen=newly.filter(r=>!(r.kind==="appointment"&&!r.snoozeAt&&Array.isArray(flow.alerted)&&flow.alerted.includes(JSON.parse(r.id)[1]+":"+r.sourceAt)));
+        for(const r of newly)jobs=core.mark(jobs,r.id,"announce",now);
+        setJobs(jobs);
+        if(unseen.length)tideMessage(unseen.length===1?"Đến giờ · "+unseen[0].title:"Có "+unseen.length+" lời nhắc đến giờ. Mở Trợ lý để xem.");
+      }
+    }
+    setJobs(jobs);
+    lastData=core.summarize(state,flow,jobs,now);
+    const badge=launch.querySelector(".ba-count");badge.hidden=!lastData.due.length;badge.textContent=String(Math.min(99,lastData.due.length));
+    launch.setAttribute("aria-label","Mở trợ lý"+(lastData.due.length?", "+lastData.due.length+" lời nhắc đến giờ":""));
+    if(!dialog.open)return;
+    const signature=JSON.stringify([lastData.daily.length,lastData.late.length,lastData.due,lastData.future.slice(0,8),account]);
+    if(signature===lastView)return;
+    lastView=signature;
+    get("#ba-today").textContent=String(lastData.daily.length);get("#ba-late").textContent=String(lastData.late.length);get("#ba-due").textContent=String(lastData.due.length);
+    // Preserve keyboard focus only when the specific action remains present.
+    const active=document.activeElement;
+    const prev=active&&active.dataset?.job?{id:active.dataset.job,action:active.dataset.action}:null;
+    get("#ba-inbox").innerHTML=lastData.due.slice(0,20).map(r=>jobMarkup(r,true)).join("")+(lastData.due.length>20?'<p class="ba-empty">Còn '+(lastData.due.length-20)+' lời nhắc. Xử lý các lời nhắc đầu tiên để xem tiếp.</p>':lastData.due.length?"":'<p class="ba-empty">Không có lời nhắc đến hạn.</p>');
+    get("#ba-next").innerHTML=lastData.future.slice(0,8).map(r=>jobMarkup(r,false)).join("")||'<p class="ba-empty">Chưa có lời nhắc sắp tới.</p>';
+    if(prev){const found=[...dialog.querySelectorAll("[data-job]")].find(b=>b.dataset.job===prev.id&&b.dataset.action===prev.action);(found||get(".ba-close")).focus({preventScroll:true});}
+    get("#ba-mode").textContent=(hosted?"Không gian tài khoản hiện tại.":"Dữ liệu lưu trên trình duyệt này.")+" Nhắc công việc có ngày lúc 09:00, lịch cá nhân trước 10 phút. Thông báo khi tab đang hiển thị; kiểm tra lại khi mở trang hoặc quay lại. Google Calendar vẫn dùng kết nối riêng.";
+  }
+  function safeRefresh(notify){
+    try{refresh(notify);window.BreatheAssistantReady=ready();}
+    catch{window.BreatheAssistantReady=false;}
+  }
+  launch.onclick=()=>{
+    if(!ready()||dialog.open)return;
+    const input=manual.elements.at; if(!input.value)input.value=core.localStamp(Date.now()+15*60000);
+    lastView="";dialog.showModal();safeRefresh(true);get(".ba-close").focus();
+  };
+  get(".ba-close").onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>{if(!launch.hidden)launch.focus({preventScroll:true});});
+  dialog.addEventListener("click",e=>{
+    if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();return}
+    const b=e.target.closest("button");
+    if(!b||!ready())return;
+    if(b.dataset.question){safeRefresh(false);if(lastData)get("#ba-reply").textContent=core.answer(b.dataset.question,lastData);return}
+    if(!b.dataset.job)return;
+    const now=Date.now(),jobs=core.reconcile(state,flow,now),action=b.dataset.action;
+    setJobs(core.mark(jobs,b.dataset.job,action==="dismiss"?"dismiss":"snooze",now,action==="snooze15"?15:5));
+    safeRefresh(false);
+  });
+  get("#ba-chat").onsubmit=e=>{e.preventDefault();if(!ready())return;safeRefresh(false);const input=get("#ba-question");if(lastData&&input.value.trim())get("#ba-reply").textContent=core.answer(input.value,lastData);input.value="";};
+  manual.onsubmit=e=>{
+    e.preventDefault();if(!ready())return;
+    const now=Date.now(),f=new FormData(manual),result=core.addManual(core.reconcile(state,flow,now),f.get("title"),core.parseStamp(f.get("at")),now,uid());
+    const error=get("#ba-error");
+    if(result.error){error.textContent=result.error;return}
+    if(setJobs(result.jobs)){error.textContent="Đã thêm lời nhắc.";manual.reset();manual.elements.at.value=core.localStamp(now+15*60000);safeRefresh(false)}
+  };
+  window.setInterval(()=>safeRefresh(true),5000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)safeRefresh(true)});
+  window.addEventListener("storage",()=>safeRefresh(false));
+  safeRefresh(true);
+})(core);
+})();
+});
