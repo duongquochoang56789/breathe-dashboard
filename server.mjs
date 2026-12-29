@@ -76,13 +76,13 @@ function clientIp(req){
   return remote;
 }
 
-export function createApp({dbPath=':memory:',origin='http://127.0.0.1:4173',allowedOrigins,publicConfig={}}={}){
+export function createApp({dbPath=':memory:',origin='http://127.0.0.1:4173',allowedOrigins,publicConfig={},assistantProvider}={}){
   const {allowedSet,hostMap}=parseOrigins(origin,allowedOrigins);
   const configPayload={
     spotifyClientId:String(publicConfig.spotifyClientId||'').trim(),
     googleClientId:String(publicConfig.googleClientId||'').trim()
   };
-  const store=createStore(dbPath);
+  const store=createStore(dbPath,{assistantProvider});
   async function handle(req){
     const url=new URL(req.url),path=url.pathname;
     if(!allowedSet.has(url.origin))return error(403,'Địa chỉ không hợp lệ.');
