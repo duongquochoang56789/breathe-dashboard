@@ -269,7 +269,7 @@ function tideLink(k,btn){
 function setupTide(){
  deepBox=document.getElementById("deep");
  deepBox.innerHTML=`<div class="bt-sea" aria-hidden="true"><canvas></canvas></div>
- <div class="deep-ui"><div class="deep-top"><em>Breathe</em><button data-at="small">↙　Thu nhỏ</button></div>
+ <div class="deep-ui"><div class="deep-top"><em>Breathe</em><a class="fm-recent" target="_blank" rel="noopener noreferrer" href="https://www.nhaccuatui.com/me/recently-played">Nghe gần đây ↗</a><button data-at="small">↙　Thu nhỏ</button></div>
  <div class="deep-center"><span id="deep-name"></span><div role="timer" id="deep-clock"></div>
  <div class="deep-buttons"><button data-at="reset" aria-label="Đặt lại">↺</button><button data-at="start" aria-label="Tạm dừng">Ⅱ</button><button aria-label="Kết thúc và lưu" data-at="save">■</button></div></div>
  <div class="deep-foot"><div class="deep-track">${disc()}<button data-at="listen"></button><button data-at="pick" aria-label="Nhạc Flow">♫</button></div><button data-at="schedule"></button></div><div id="deep-notice" role="status" hidden></div></div>`;
@@ -311,7 +311,7 @@ function paintTide(){
  for(const node of main.querySelectorAll("[data-next]"))if(node.textContent!==hint)node.textContent=hint;
  const tune=main.querySelector("[data-tune]"),name=trackUrl&&(!player.playing||localOn)?(localOn?"Ⅱ  ":"▶  ")+trackName:player.active?(player.playing?"Ⅱ  ":"▶  ")+player.title:"Nhạc Flow";
  if(tune){
-  const label=trackUrl||player.active?name:window.FlowMusic?.prefs().name||"Chọn nguồn nhạc";
+  const label=trackUrl||player.active?name:window.FlowMusic?.prefs().name.split(" · ")[0]||"Chọn nguồn nhạc";
   if(tune.textContent!==label)tune.textContent=label;
  }
  const local=main.querySelector('[data-link="local"]');
