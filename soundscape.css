@@ -49,3 +49,17 @@
 #mix-box a{color:#145744;text-decoration:underline;font-size:13px}
 @media(max-width:550px){#mix-box{padding:15px 12px}#mix-box .mix-tabs button{padding-inline:3px;font-size:11px}#mix-box button,.mix-quick button{padding:9px 10px;font-size:12px}#mix-box .mix-scenes label{font-size:11px;padding:7px}#mix-box form input:not([type=radio],[type=range]),#mix-box select{font-size:16px}.mix-quick button{flex:auto;min-width:0}.mix-grid{grid-template-columns:1.3fr 1fr}#mix-box h2{font-size:26px}}
 @media(prefers-reduced-motion:no-preference){#mix-box[open]{animation:fm-open .24s ease-out}#deep:is([data-scene=lake],[data-scene=hero]) .bt-sea{animation:mixdrift 30s ease-in-out infinite alternate}@keyframes mixdrift{to{transform:scale(1.065)}}}
+#mix-stream{overflow:auto;overscroll-behavior:contain}
+.mix-pan{display:none}
+@media(max-width:1050px){
+ #mix-box[data-tab=nct] iframe{width:1040px;max-width:none;height:max(430px,58dvh)}
+ .mix-pan{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+ #mix-box .mix-pan button{font-size:12px;min-height:34px;padding:6px 12px}
+}
+#mix-box button[data-mix=waves]{flex:none}
+#mix-box .mix-tabs button{max-width:35%}
+#mix-box .mix-line input[type=range]{border:0!important;box-shadow:none!important;background:transparent!important}
+#mix-box [data-area=spotify] input{flex:1}
+#mix-box[data-tab=spotify] #mix-stream{overflow:hidden}
+@media(max-width:400px){#mix-box .mix-scenes label{font-size:11px}.mix-tabs{gap:0}#mix-box input[type=range]{max-width:45%}}
+

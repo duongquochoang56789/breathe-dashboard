@@ -220,7 +220,7 @@ const Soundscape=(()=>{
  }
  function open(tab="library",url=""){
    selectedTab=tab;
-   const online=tab==="nct"||tab==="spotify";
+   
    dialog.dataset.tab=tab;
    for(const el of dialog.querySelectorAll("[data-tab]"))if(el!==dialog)el.setAttribute("aria-pressed",String(el.dataset.tab===tab));
    for(const el of dialog.querySelectorAll("[data-area]"))el.hidden=!el.dataset.area.split(" ").includes(tab);
@@ -237,15 +237,17 @@ const Soundscape=(()=>{
    by("mix-note").textContent="";
    by("mix-end").hidden=!external;
    if(!dialog.open)dialog.showModal();
+   if(tab==="nct"&&by("mix-stream").scrollWidth>by("mix-stream").clientWidth)by("mix-stream").scrollLeft=226;
    dialog.scrollTop=0;indicators();
  }
  function build(){
    dialog=document.createElement("dialog");dialog.id="mix-box";dialog.setAttribute("aria-labelledby","mix-head");
-   dialog.innerHTML=`<div class="mix-line"><h2 id="mix-head">Nhạc Flow</h2><button id="mix-end" data-mix="stop" hidden>Dừng nhạc mạng</button><button data-mix="close" aria-label="Đóng Nhạc Flow">×</button></div>
+   dialog.innerHTML=`<div class="mix-line"><h2 id="mix-head">Nhạc Flow</h2><button id="mix-end" data-mix="stop" hidden>Dừng phát</button><button data-mix="close" aria-label="Đóng Nhạc Flow">×</button></div>
     <div class="mix-tabs">${[["mix","Không gian"],["library","Bài của tôi"],["nct","NhacCuaTui"],["spotify","Spotify"]].map(([k,l])=>`<button data-tab="${k}">${l}</button>`).join("")}</div>
     <div data-area="mix"><form id="mix-form"></form><div id="mix-saved"></div></div>
     <div data-area="library" id="mix-files"></div>
-    <div data-area="nct"><small>Chọn bài trong NhacCuaTui. Lịch sử nghe phụ thuộc vào phiên đăng nhập.</small></div>
+    <div data-area="nct"><small>Chọn Khám Phá hoặc tìm bài. Lịch sử nghe phụ thuộc vào phiên đăng nhập.</small>
+    <div class="mix-pan"><button data-mix="pan-left">Danh mục</button><button data-mix="pan-main">Tìm bài</button><button data-mix="pan-right">Cuối trang →</button></div></div>
     <div data-area="spotify"><form id="mix-link" class="mix-line"><input type="url" id="mix-url" aria-label="Link playlist Spotify" required maxlength="500"><button type="submit">Mở</button></form></div>
     <div id="mix-stream" data-area="nct spotify"></div>
     <div data-area="spotify"><small>Spotify quyết định thời lượng phát theo tài khoản.</small> <button data-mix="connect">Kết nối Spotify</button></div>
@@ -292,8 +294,11 @@ const Soundscape=(()=>{
      catch(err){message(err.message)}
      return;
    }
+   if(k?.startsWith("pan-")){
+     const box=by("mix-stream");box.scrollTo({left:k==="pan-left"?0:k==="pan-right"?box.scrollWidth:226,behavior:"smooth"});return;
+   }
    if(k==="close")dialog.close();
-   if(k==="mix"||k==="library")open(k);
+   if(k==="mix"||k==="library")open(k==="library"&&!dialog.open&&external?(external==="Spotify"?"spotify":"nct"):k);
    if(k==="waves"){
      settings.enabled=waves.paused;
      if(settings.enabled&&!settings.volume)settings.volume=36;
