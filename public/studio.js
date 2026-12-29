@@ -56,6 +56,7 @@ function weekLog(){
 function flowAction(key){
  if(settle()){render();tideTick();return}
  const now=Date.now();
+ const fresh=!flow.until&&flow.left===flow.minutes*60;
  if(key==="start"){
   if(flow.until){flow.left=leftAt(now);flow.until=0}
   else flow.until=now+flow.left*1000;
@@ -65,7 +66,7 @@ function flowAction(key){
  }else if(key==="save")logFlow(now);
  else if([15,25,45].includes(+key)&&!flow.until&&flow.left===flow.minutes*60){flow.minutes=+key;flow.left=+key*60}
  storeFlow();render();tickStudio();
- if(key==="start"||key==="reset")window.FlowMusic?.sync(!!flow.until);
+ if(key==="start"||key==="reset")window.FlowMusic?.sync(!!flow.until,fresh);
  if(key==="start"&&flow.until){enterTide();return}
  main.querySelector('[data-flow="'+key+'"]')?.focus({preventScroll:true});
 }
