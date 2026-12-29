@@ -2,6 +2,8 @@
 
 Không gian làm việc cá nhân kết hợp việc cần làm, mục tiêu, thói quen, lịch, đồng hồ tập trung và âm nhạc. Thuần Vanilla JS/CSS + Node.js 24+ `node:sqlite` (0 thư viện npm).
 
+**Dùng ngay trực tuyến (GitHub Pages 24/7):** [https://breathe.brand.io.vn/](https://breathe.brand.io.vn/) — triển khai và cập nhật từ nhánh `main` qua `./scripts/deploy-pages.sh` (đẩy bản tĩnh lên nhánh `gh-pages`).
+
 ![Bờ biển trong chế độ tập trung](public/assets/shore.jpg)
 
 ## Xem thử nhanh (không cần server)
