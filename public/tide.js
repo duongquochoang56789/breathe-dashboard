@@ -513,14 +513,15 @@ const core=(function buildAssistantCore(){
     <section class="ba-section"><h3>Sắp tới</h3><div class="ba-list" id="ba-next"></div></section>
     <section class="ba-section"><h3>Hỏi trợ lý</h3><div class="ba-chips"><button type="button" data-question="Hôm nay làm gì?">Lên kế hoạch</button><button type="button" data-question="Việc sắp đến hạn">Việc sắp đến hạn</button><button type="button" data-question="Lịch sắp tới">Lịch sắp tới</button></div>
       <div class="ba-reply" id="ba-reply" role="status">Em sẽ giúp sắp xếp những việc anh đã lưu. Chọn một câu hỏi để bắt đầu.</div>
-      <form id="ba-chat"><label for="ba-question">Câu hỏi</label><div class="ba-input"><input id="ba-question" maxlength="160" required placeholder="Hôm nay nên làm gì?"><button class="ba-primary">Gửi</button></div></form>
-      <p class="ba-note">Chế độ hiện tại trả lời từ dữ liệu trong Breathe, không gọi mô hình AI hoặc gửi dữ liệu ra ngoài.</p></section>
+      <form id="ba-chat"><label for="ba-question">Câu hỏi</label><div class="ba-input"><input id="ba-question" maxlength="160" required placeholder="Hôm nay nên làm gì?"><button class="ba-primary">Gửi</button></div><button id="ba-ai" type="button" hidden>Hỏi AI qua OpenCode</button></form>
+      <p class="ba-note">Gửi thông thường dùng quy tắc trên máy này. Nút Hỏi AI (bản tài khoản) gửi câu hỏi, tên và ngày của việc chưa hoàn thành, tên và thời điểm cuộc hẹn tới OpenCode để tạo gợi ý.</p></section>
     <section class="ba-section"><h3>Lời nhắc mới</h3><form id="ba-manual"><label>Nội dung<input name="title" maxlength="160" required placeholder="Ví dụ: Gửi báo cáo"></label><label>Thời điểm · giờ Việt Nam<input name="at" type="datetime-local" required></label><div class="ba-form-actions"><p class="ba-error" id="ba-error" role="alert"></p><button class="ba-primary">Thêm lời nhắc</button></div></form></section>
   </div>
   <footer class="ba-footer" id="ba-mode"></footer>`;
   document.body.append(launch,dialog);
   const get=s=>dialog.querySelector(s);
   const manual=get("#ba-manual");
+  const aiButton=get("#ba-ai");aiButton.hidden=!hosted;
   const esc=v=>String(v??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
   const ready=()=>!hosted||(!locked&&!!currentUser&&document.documentElement.dataset.ready==="yes");
   let lastView="",lastUser=null,lastData=null;
@@ -596,6 +597,21 @@ const core=(function buildAssistantCore(){
     safeRefresh(false);
   });
   get("#ba-chat").onsubmit=e=>{e.preventDefault();if(!ready())return;safeRefresh(false);const input=get("#ba-question");if(lastData&&input.value.trim())get("#ba-reply").textContent=core.answer(input.value,lastData);input.value="";};
+  aiButton.onclick=async()=>{
+    if(!hosted||!ready()||aiButton.disabled)return;
+    const question=get("#ba-question").value.trim();
+    if(!question){get("#ba-question").focus();return}
+    const account=currentUser.id;
+    aiButton.disabled=true;get("#ba-reply").textContent="Đang nhận gợi ý từ máy chủ…";
+    try{
+      const result=await api("assistant/chat",{question});
+      if(!ready()||currentUser.id!==account||!dialog.open)return;
+      safeRefresh(false);
+      get("#ba-reply").textContent=result.mode==="ai"&&typeof result.answer==="string"?"OpenCode · "+result.answer:"AI chưa sẵn sàng. Gợi ý tại chỗ:\n"+(lastData?core.answer(question,lastData):"Hãy mở lại trợ lý.");
+    }catch{
+      if(ready()&&currentUser.id===account&&dialog.open){safeRefresh(false);get("#ba-reply").textContent="Chưa kết nối được AI. "+(lastData?core.answer(question,lastData):"Hãy mở lại trợ lý.")}
+    }finally{aiButton.disabled=false}
+  };
   manual.onsubmit=e=>{
     e.preventDefault();if(!ready())return;
     const now=Date.now(),f=new FormData(manual),result=core.addManual(core.reconcile(state,flow,now),f.get("title"),core.parseStamp(f.get("at")),now,uid());
