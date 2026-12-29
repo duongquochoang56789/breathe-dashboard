@@ -1,0 +1,106 @@
+@font-face {
+  font-family:"Instrument Serif";
+  src:url("assets/InstrumentSerif-Regular.ttf") format("truetype");
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Instrument Serif";
+  src:url("assets/InstrumentSerif-Italic.ttf") format("truetype");
+  font-style:italic;
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Cormorant Garamond";
+  src:url("assets/CormorantGaramond-Italic.ttf") format("truetype");
+  font-style:italic;
+  font-weight:300 700;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Be Vietnam Pro";
+  src:url("assets/BeVietnamPro-Regular.ttf") format("truetype");
+  font-weight:400;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Be Vietnam Pro";
+  src:url("assets/BeVietnamPro-Medium.ttf") format("truetype");
+  font-weight:500 700;
+  font-display:swap;
+}
+:root {
+  --serif:"Instrument Serif","Times New Roman",serif;
+  --vi-serif:"Cormorant Garamond",Georgia,serif;
+  --sans:"Be Vietnam Pro",system-ui,sans-serif;
+  --ink:#23372e;
+  --muted:#4d6258;
+}
+body {font:400 15px/1.55 var(--sans);letter-spacing:-.014em;font-kerning:normal}
+h1,.big,.signature,.dial div {font-family:var(--serif); font-weight:400; letter-spacing:-.026em; font-variant-numeric:lining-nums}
+h2,h3,.theme h1,.words li,.cover-title p, .report .card h2, .report h1 {
+  font-family:var(--vi-serif);
+  font-style:italic;
+  font-weight:520;
+  line-height:1.12;
+  letter-spacing:-.035em;
+}
+h2 {font-size:clamp(28px,2.65vw,36px)}
+h3 {font-size:clamp(24px,2.05vw,29px)}
+.signature {font-size:33px;letter-spacing:-.018em;line-height:1}
+.signature span {display:inline-block;vertical-align:4px;font:21px var(--serif)}
+.mast nav a {letter-spacing:0;font-size:14px;font-weight:400}
+.mast .btn {font-size:14px}
+.byline {letter-spacing:-.012em}
+.cover-title {width:52%;padding:3% 4.4%}
+.cover-title h1 {
+  font:italic 400 clamp(76px,9.75vw,139px)/1.03 var(--serif);
+  letter-spacing:-.042em;
+  margin:clamp(13px,1.9vw,28px) 0 16px;
+  text-shadow:0 2px 12px #122d2421;
+}
+.cover-title small {font-size:clamp(10px,.85vw,13px);font-weight:500;letter-spacing:.29em}
+.cover-title p {font-size:clamp(20px,2.05vw,28px);font-weight:510;letter-spacing:-.022em}
+.cover-title .btn {font-size:14px;letter-spacing:.01em}
+.chapter h2 {font-size:clamp(36px,4.1vw,55px);font-weight:470}
+.chapter {margin:14px 0 12px}
+.big {font-size:40px;font-style:italic}
+.annual .big {font-size:clamp(40px,4.45vw,60px)}
+.dial div {font-size:32px}
+.dial small {letter-spacing:0}
+.habit-head h3,.garden .habit-head h3 {font:500 14px/1.35 var(--sans);letter-spacing:-.012em}
+#main .report {font-family:var(--sans);font-size:14px}
+#main .report h2 {font:italic 530 27px/1.12 var(--vi-serif)}
+#main .report h2 small {font:400 12px/1.4 var(--sans);letter-spacing:0}
+#main .report h1 {font:italic 500 34px/1.2 var(--vi-serif)}
+#main .report .mid strong {font:400 40px var(--serif)}
+#main .report .val, #main .report .mon, #main .report .cell {font-size:12px}
+.plan-cover h1,.forest h1,.dash-title h1 {font-size:clamp(47px,5.4vw,78px);line-height:1.08}
+small,.tag,.quiet,.meta,.btn {letter-spacing:0}
+.trio h3 {display:flex;align-items:center;gap:.32em}
+.trio:first-of-type h3::before {display:none}
+@media(max-width:960px) {
+  .cover-title h1 {font-size:clamp(66px,9.4vw,91px)}
+  .mast nav a {font-size:13px}
+  .cover-title p {font-size:20px}
+}
+@media(max-width:680px) {
+  .cover-title {width:100%;padding:22px}
+  .cover-title h1 {font-size:clamp(65px,15vw,84px);margin:8px 0}
+  .cover-title p {font-size:20px;max-width:95%}
+  .signature {font-size:28px}
+  .quick .btn {font-size:13px}
+  .chapter h2 {font-size:36px}
+  .plan-cover h1,.forest h1,.dash-title h1 {font-size:clamp(36px,9.1vw,54px)}
+  .compact .big {font-size:32px}
+  .compact .quiet {font-size:12px}
+  .cover {min-height:380px}
+}
+@media(max-width:365px) {
+  .signature {font-size:25px}
+  .chapter {gap:5px}
+  .chapter h2 {font-size:30px}
+  .chapter input {font-size:13px}
+}

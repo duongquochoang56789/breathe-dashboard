@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi" data-server="yes">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e0eddd">
+  <title>Breathe · My 2027</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="green.css">
+  <link rel="stylesheet" href="type.css">
+  <link rel="stylesheet" href="breathe.css">
+  <link rel="stylesheet" href="effects.css">
+  <script defer src="report.js"></script>
+  <script defer src="cinema.js"></script>
+  <script defer src="green.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="effects.js"></script>
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="accounts.js"></script>
+  <link rel="stylesheet" href="tide.css">
+  <script defer src="tide.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ocean" aria-hidden="true"></div>
+  <section id="gate" hidden></section>
+  <dialog id="deep" aria-label="Tập trung"></dialog>
+  <dialog id="remind" aria-label="Lịch cá nhân"></dialog>
+  <header class="mast">
+    <a href="#today" class="signature"><span aria-hidden="true">✧</span> Breathe</a>
+    <nav aria-label="Điều hướng">
+      <a href="#today">Hôm nay</a><a href="#vision">Tầm nhìn</a><a href="#goals">Mục tiêu</a>
+      <a href="#tasks">Việc</a><a href="#habits">Thói quen</a><a href="#summary">Tổng quan</a>
+    </nav>
+    <div class="quick"><button class="btn primary" data-command="edit" data-kind="task">+ Việc</button>
+    <button class="btn" data-command="settings">Thiết lập</button></div>
+  </header>
+  <div class="byline"><button class="btn" id="user-id" hidden></button><span id="greeting"></span><a href="#summary" id="session-pin" hidden></a><button class="btn replay-intro" data-command="replay">Xem lại intro</button></div>
+  <main id="main"></main>
+  <dialog id="accounts" aria-labelledby="account-title"></dialog>
+  <dialog id="editor" aria-labelledby="form-title"></dialog>
+  <dialog id="opening" aria-label="Vision Board 2027"></dialog>
+  <dialog id="preferences" aria-labelledby="settings-title"></dialog>
+  <div class="toast" role="status" id="toast" hidden></div>
+  <noscript>Hãy bật JavaScript để sử dụng sổ kế hoạch.</noscript>
+</body>
+</html>
+

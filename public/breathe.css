@@ -1,0 +1,64 @@
+#opening {
+  --diameter:clamp(245px,min(34vw,49vh),395px);
+  --speed:5.8s;
+  --frame:clamp(190px,min(36vw,51vh),560px);
+  --rail:clamp(16px,2.8vh,32px);
+  --ease:cubic-bezier(.19,.82,.24,1);
+  width:100vw;height:100dvh;max-width:none;max-height:none;
+  border:0;padding:0;margin:0;border-radius:0;overflow:hidden;
+  background:transparent;box-shadow:none;
+}
+#opening[open] {display:grid;place-items:center;animation:none}
+#opening[open]::backdrop {background:transparent;animation:none}
+body:has(#opening[open]) {overflow:hidden}
+.haze {
+  position:absolute;inset:0;background:radial-gradient(ellipse at 80% 35%,#f7e6f489,transparent 47%),
+  radial-gradient(ellipse at 24% 43%,#dff5ed99,transparent 50%),linear-gradient(135deg,#fbfdfc,#f9f9fe 48%,#f8f7f5);
+  
+}
+.aura,.words {grid-area:1/1;pointer-events:none}
+.aura {
+  position:relative;width:var(--diameter);aspect-ratio:1;display:grid;place-content:center;text-align:center;border-radius:50%;
+  background:radial-gradient(closest-side,#fcf8fd 6%,#eff6f6 39%,#c3e9d9 75%,#effbf9 91%,#fafafa33);
+  box-shadow:0 0 70px #a1d8c74a,inset 0 0 40px #fbfffb;
+  
+}
+.strip::before,.strip::after {
+  content:"";position:absolute;inset:1.65% 1.2% auto;height:5.2%;
+  background:repeating-linear-gradient(90deg,#fffd 0 1.2%,transparent 1.2% 2.35%);
+}
+.strip::after {top:auto;bottom:1.65%}
+@keyframes twinkle {0% {transform:rotate(-12deg) scale(.62);opacity:.38} 70%,100% {transform:rotate(12deg) scale(1.14);opacity:1}}
+#opening .scene-film {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#opening .scene-film svg {display:block;width:100%;height:100%}
+#opening .scene-film text {font-kerning:normal}
+#opening .movie-actions {position:absolute;top:max(20px,env(safe-area-inset-top));right:clamp(16px,3vw,46px);display:flex;align-items:center;gap:7px;z-index:3}
+.movie-actions button {border:1px solid #ffffffb3;backdrop-filter:blur(16px);background:#ffffffb0;box-shadow:0 4px 16px #27533b0c;font:400 13px var(--sans);color:#2d4e3e;min-height:36px}
+.movie-actions .pause-film {width:36px;height:36px;padding:0;font:500 14px system-ui}
+#opening .film-time {position:absolute;z-index:4;left:50%;translate:-50% 0;bottom:max(15px,env(safe-area-inset-bottom));width:min(300px,62vw);display:flex;align-items:center;justify-content:center;opacity:.23;transition:opacity .3s}
+#opening .film-time:hover,#opening .film-time:focus-within,#opening.paused .film-time {opacity:1}
+#opening .film-time input {padding:0;margin:0;width:100%;min-height:32px;background:none;border:0;accent-color:#537c62;cursor:ew-resize}
+#opening .film-time input::-webkit-slider-runnable-track {height:3px;border-radius:3px;background:#46795650}
+#opening .film-time input::-webkit-slider-thumb {margin-top:-6px}
+#opening .film-time input::-moz-range-track {height:3px;border-radius:3px;background:#46795650}
+#opening:not(.cinematic) .aura {width:clamp(200px,45vmin,380px)}
+body:has(#opening[open]) .byline,body:has(#opening[open]) .mast {pointer-events:none}
+main.under-paper > :not(.cover) {opacity:0!important}
+main.arriving>.chapter {animation:rise .72s ease-out both}
+@media(max-width:680px){#opening{--diameter:clamp(200px,58vw,295px)}}
+.aura h1 {font:400 calc(var(--diameter)*.203)/.96 var(--serif);color:#233831;letter-spacing:-.022em}
+.aura i {color:#4e826d;font-weight:400}
+.aura b {position:absolute;bottom:14%;width:100%;font:400 calc(var(--diameter)*.047) var(--serif);letter-spacing:.26em;color:#55736c}
+.glint {position:absolute;display:block;background:currentColor;clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%);animation:twinkle 2.2s ease-in-out infinite alternate}
+
+#opening .movie-actions {transition:opacity .35s ease,translate .45s ease}
+#opening.quiet-film:not(.paused) .movie-actions:not(:hover):not(:has(:focus-visible)) {opacity:0;translate:0 -5px}
+#opening.quiet-film:not(.paused) .film-time:not(:hover):not(:focus-within) {opacity:0}
+#main.title-landed.arriving .cover-title h1 {animation:none}
+#main.title-landed.arriving .cover-title > small {animation-delay:.08s}
+#main.title-landed.arriving .cover-title p {animation-delay:.17s}
+#main.title-landed.arriving .cover-title .btn {animation-delay:.24s}
+@media(pointer:coarse){
+ #opening.quiet-film:not(.paused) .movie-actions:not(:focus-within){opacity:.55;translate:0}
+ #opening .movie-actions button {min-width:42px;min-height:42px}
+}

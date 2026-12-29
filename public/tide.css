@@ -1,0 +1,88 @@
+body{--brand:#084f41;--glaze:linear-gradient(135deg,#f9fffcf2,#fffcf4ce);--line:#123d3322;--ease:cubic-bezier(.19,.81,.22,1);background:#e0efe9;color:#163d34}
+.ocean{position:fixed;inset:0;pointer-events:none;background:linear-gradient(125deg,#e5f6f1da,#f7fff7d9 56%,#fff3e2af),url("assets/shore.jpg") center/cover;z-index:-1}
+body .mast,.byline,.card,.report .card{box-shadow:inset 0 1px 1px #fff,0 7px 25px #21443f0c;border:1px solid #ffffffb8;background:var(--glaze);border-radius:23px}
+body .mast{width:min(1220px,96%);position:sticky;top:8px;padding:10px 19px;border-radius:32px;z-index:30;background:#f4fffbcc;backdrop-filter:blur(26px) saturate(145%)}
+body .byline{background:transparent;border:none;box-shadow:none;padding:17px 2px 12px;flex-wrap:wrap}
+.mast nav a,.btn{transition:transform .3s var(--ease),background .23s,box-shadow .3s;min-height:39px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;border-radius:30px;padding:9px 15px}
+.mast nav a{white-space:nowrap;padding:9px 12px}
+.btn{background:#ffffffb3;border:1px solid var(--line);color:var(--brand)}
+body .btn.primary,body .mast nav a[aria-current]{background:linear-gradient(145deg,#106654,#054636);color:white;box-shadow:inset 0 1px 1px #ffffff38,0 4px 12px #043e3320}
+.btn:active,.mast nav a:active,#deep button:active{transform:scale(.955)}
+#main :is(input:not([type=checkbox]),select,textarea),body :is(dialog:not(#opening),#gate) :is(input:not([type=checkbox]),select,textarea){border:1px solid #16382f29;background:#f0f6f3b8;border-radius:12px;box-shadow:none;padding:10px 13px;min-height:43px;min-width:0;max-width:100%;font:400 14px/1.45 "Be Vietnam Pro",sans-serif;color:#193e34;transition:background .2s,border-color .2s,box-shadow .2s}
+body :is(#main,dialog:not(#opening),#gate) :is(input:not([type=checkbox]),select,textarea):focus{outline:none;border-color:#188760;box-shadow:0 0 0 3px #11846316;background:#edf9f2}
+body :is(#editor,#preferences,#accounts,#remind),.login{color:#153d34;width:min(536px,calc(100% - 28px));padding:0;max-height:calc(100dvh - 32px);border-radius:29px;box-shadow:0 22px 90px #052c3433,inset 0 1px 1px #fff;border:1px solid white;background:linear-gradient(145deg,#fbfffd,#fdfaf4);overflow:hidden}
+body :is(#editor,#preferences,#remind)[open]{display:flex;flex-direction:column;gap:0}
+dialog:not(#opening)::backdrop{background:#07322c50;backdrop-filter:blur(7px) saturate(.9)}
+body :is(#editor,#preferences,#remind)>.row{padding:22px 25px 5px;display:flex;gap:12px;align-items:center;flex-wrap:nowrap;margin:0;flex:none}
+body :is(#editor,#preferences,#remind,#accounts) h2,.login h2{font:italic 550 clamp(27px,4vw,35px)/1.15 "Cormorant Garamond",Georgia,serif;letter-spacing:-.025em;margin:0;flex:1}
+.aim,.cross{width:40px;height:40px;display:grid;place-items:center;font:400 25px/1 system-ui;border-radius:50%;flex:none;padding:0}
+.aim{color:#095f47;background:#d6efe2}
+body :is(#editor,#preferences,#remind) .form{display:flex;flex-direction:column;gap:0;max-height:none;min-height:0;padding:0;margin:0;overflow:hidden}
+.sheet-fields{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr));padding:19px 25px;overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;scrollbar-color:#99b1a444 transparent}
+.sheet-fields>*{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.sheet-fields label,.login label,#accounts label{display:grid;gap:6px;font:500 13px/1.5 "Be Vietnam Pro",sans-serif}
+.sheet-fields :is(input:not([type=checkbox]),select,textarea),.login input{width:100%}
+.sheet-fields label:has([name=title]){order:-3}
+.sheet-fields label:has([name=area]),.sheet-fields:has([name=area]) label:has([name=category]){grid-column:auto;order:-2}
+.sheet-fields label:has([name=note]){order:3}
+.sheet-fields textarea{resize:vertical}
+body .form>.tools{margin:0;border-top:1px solid var(--line);padding:15px 24px max(17px,env(safe-area-inset-bottom));display:flex;justify-content:flex-end;flex:none;align-items:center;gap:9px;flex-wrap:wrap}
+.form>.tools .danger{margin-right:auto}.form>.tools .form-error:empty{display:none}.tools .form-error:not(:empty){flex-basis:100%}
+.form>.tools button{min-height:43px;padding:9px 19px}
+body #accounts{padding:24px;overflow:auto}body #accounts .form{overflow:visible;max-height:none}
+body #accounts .row{position:sticky;top:-24px;background:#fbfffd;padding-block:12px;z-index:1}
+body .vinyl{animation-play-state:paused!important}
+body.record-on .vinyl{animation-play-state:running!important}
+#deep{background:#073837;color:white;width:100%;height:100%;max-width:none;max-height:none;inset:0;padding:0;margin:0;border:0;border-radius:0;overflow:auto}
+#deep[open]{animation:deepIn .58s var(--ease)}
+@keyframes deepIn{from{clip-path:inset(36% 38% round 50px);opacity:.55}to{clip-path:inset(0 round 0);opacity:1}}
+#deep .bt-sea,#deep canvas,#deep .bt-sea:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#deep .bt-sea{background:url("assets/shore.jpg") 62% center/cover}
+#deep .bt-sea:after{content:"";background:linear-gradient(110deg,#002c3055,#002c303d 56%,transparent)}
+.deep-ui{position:relative;min-height:100%;padding:clamp(20px,3vw,50px);display:flex;flex-direction:column;gap:24px}
+.deep-top,.deep-foot,.deep-buttons,.deep-track{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.deep-top em,.login h1{font:italic 400 40px/1.2 var(--serif);margin:0}
+.deep-top button,.deep-buttons button,.deep-track,.deep-foot>button{background:linear-gradient(140deg,#ffffff30,#ffffff09),#06393c42;color:white;backdrop-filter:blur(18px) saturate(135%);border:1px solid #fff9;box-shadow:inset 0 1px 2px #fffd,inset 0 -2px 3px #fff5,0 7px 22px #07303422;border-radius:50px;padding:12px 19px;font:500 14px "Be Vietnam Pro",sans-serif}
+.deep-center{flex:1;display:grid;place-content:center;text-align:center;gap:24px;text-shadow:0 3px 25px #02232760}
+#deep-name{font-size:clamp(18px,2vw,28px);overflow-wrap:anywhere}
+#deep-clock{font:200 min(21vw,34vh)/1 -apple-system,"Helvetica Neue",system-ui,sans-serif;letter-spacing:-.066em;font-variant-numeric:tabular-nums;padding-right:.06em}
+.deep-buttons{justify-content:center;gap:20px}
+.deep-buttons button{width:58px;height:58px;padding:0;font:25px system-ui}
+.deep-buttons button[data-at=start]{background:#fff;color:#045052;width:78px;height:78px;font-weight:600}
+.deep-track{padding:6px;max-width:50%}
+.deep-track .vinyl{width:54px}
+.deep-track button{color:white;background:none;border:none;max-width:30vw;font-size:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-height:44px}
+.deep-track button[data-at=pick]{width:44px;flex:none}
+.deep-foot>button{background:#fffaf0e6;color:#17352b;max-width:45%;overflow-wrap:anywhere}
+#deep-notice{position:absolute;top:14%;left:50%;transform:translateX(-50%);border-radius:22px;background:#073836f5;color:white;padding:14px 22px;overflow-wrap:anywhere}
+html:has(dialog[open]){overflow:hidden}
+[hidden],html[data-server=yes]:not([data-ready]) body>:is(.mast,.byline,main){display:none!important}
+#gate{min-height:93dvh;display:grid;place-items:center}.login{display:grid;gap:16px;padding:30px;overflow:auto;width:min(412px,92vw)}.login p{margin:0;color:#953222}.login p:empty{display:none}
+@media(max-width:1080px){body .mast{flex-wrap:wrap}.mast nav{order:3;width:100%;overflow:auto;justify-content:safe center;scrollbar-width:none}.mast nav a{flex:none}}
+@media(max-width:680px){body .mast{border-radius:22px;padding:9px;top:3px;gap:7px}.quick{gap:4px}.mast .btn,.mast nav a{padding-inline:10px;font-size:12px}.sheet-fields{padding:16px;gap:12px}body :is(#editor,#preferences,#remind)>.row{padding:17px 16px 3px;gap:8px}body .form>.tools{padding:12px 15px max(14px,env(safe-area-inset-bottom))}.form>.tools button{padding:8px 12px}body :is(#editor,#preferences,#remind,#accounts){margin:auto 0 0;width:100%;max-width:none;border-radius:25px 25px 0 0;max-height:calc(100dvh - 14px)}body :is(dialog:not(#opening),#gate) :is(input:not([type=checkbox]),select,textarea){font-size:16px}.deep-foot{flex-direction:column}.deep-foot>button,.deep-track{max-width:100%}.deep-track button{max-width:48vw}.deep-top em{font-size:30px}.deep-top button{font-size:12px}.deep-center{gap:18px}.byline{font-size:12px}}
+@media(max-width:415px){.sheet-fields label:has([name=area]),.sheet-fields:has([name=area]) label:has([name=category]){grid-column:1/-1}.aim{display:none}}
+@media(prefers-reduced-motion:reduce){#deep[open],body .vinyl,.ocean{animation:none!important}}
+
+
+#main .studio-grid .session,#main .trio .session.card{background:linear-gradient(145deg,#063a3de8,#075f5bd9),url("assets/shore.jpg") 32% 15%/cover;border:1px solid #ffffffa3;box-shadow:inset 0 1px 2px #fff8,0 8px 24px #06363525}
+#main .session select{background:#f3fffb}
+#main .session .btn.primary,#main .session .btn[aria-pressed=true]{background:#e2fff0!important;color:#064834}
+#main [data-link="local"],#main .appointment-pill{overflow-wrap:anywhere;white-space:normal}
+body :is(#editor,#preferences,#remind,#accounts){max-height:calc(min(100dvh,var(--visible,100dvh)) - 20px)}
+body :is(#editor,#preferences,#remind) .sheet-fields label{font-size:13px;font-weight:500}
+#editor .sheet-fields label:has([name=area]) select{text-overflow:ellipsis}
+.cover-actions{display:flex;gap:9px;flex-wrap:wrap}
+.cover-actions .btn.jump-in{background:#f2fffa!important;color:var(--brand);box-shadow:0 3px 10px #0f282026;font-weight:500}
+.day-dock{margin:15px 0 6px;display:grid;grid-template-columns:1.3fr 1fr 1fr auto;align-items:center;padding:10px;gap:6px;border-radius:25px;border:1px solid #fffd;background:linear-gradient(138deg,#ffffffba,#fafff48f);backdrop-filter:blur(25px) saturate(135%);box-shadow:0 6px 22px #12332e0c,inset 0 1px 1px white}
+.day-dock>*{display:grid;min-width:0;gap:5px;padding:9px 16px;background:transparent;border:0;border-radius:17px;color:#104d41;text-align:left;transition:background .22s,transform .26s var(--ease)}
+.day-dock span{display:flex;gap:7px;align-items:center;color:#475f56;font:400 12px var(--sans)}
+.day-dock svg{width:15px;height:15px}
+.day-dock b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:500 14px/1.45 var(--sans)}
+.day-dock>*:hover{background:#fff9;transform:translateY(-1px)}
+.day-dock .dock-settings{font:500 13px var(--sans);border:1px solid var(--line);border-radius:40px;margin-right:7px;background:#ffffffb8;padding:12px 16px;justify-content:center}
+.mini-task span{flex:1;overflow-wrap:anywhere}.btn.task-start{width:34px;min-height:34px;flex-shrink:0;padding:0 0 0 2px;font-size:12px;border:0;background:#12645112}
+.btn.task-start:hover{background:#075442;color:#fff}
+@media(max-width:750px){.day-dock{grid-template-columns:1fr 1fr;gap:4px}.day-dock>*{padding:10px}.day-dock b{font-size:13px}.day-dock .dock-settings{margin:4px 10px}.cover-actions .btn{font-size:13px;padding:8px 14px}.btn.task-start{min-height:42px;width:42px}.items li{gap:5px}}
+@media(max-width:680px){body :is(#editor,#preferences,#remind,#accounts){margin-bottom:max(0px,calc(100dvh - var(--visible,100dvh)))}}
+@media(prefers-reduced-motion:no-preference){body :is(#editor,#preferences,#remind,#accounts)[open]{animation:tide-sheet .38s var(--ease)}@keyframes tide-sheet{from{transform:translateY(18px) scale(.972);opacity:.1}to{transform:none;opacity:1}}}
+

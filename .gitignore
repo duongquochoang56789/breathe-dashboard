@@ -1,0 +1,14 @@
+data/
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite*
+*.db*
+.env
+.env*
+.DS_Store
+node_modules/
+*.log
+*.pem
+*.key
