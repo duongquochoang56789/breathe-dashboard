@@ -104,6 +104,7 @@ function mergeWorkspace(base,remote,local){
   dates:mergeKeyedMap(bh?.dates,rh?.dates,lh?.dates)
  }));
  planner.moods=mergeKeyedMap(bp.moods,rp.moods,lp.moods);
+ if(bp.profile||rp.profile||lp.profile)planner.profile=mergeKeyedMap(bp.profile,rp.profile,lp.profile);
  const flow={...cloneSnap(rf)};
  for(const k of ["minutes","left","until","task"]){
   if(k in bf||k in rf||k in lf)flow[k]=mergeScalar(bf[k],rf[k],lf[k]);
@@ -211,6 +212,7 @@ function bootGate(){
  api("me").then(accept).catch(e=>login("login",e.status===401?"":"Chưa thể mở không gian. Hãy kiểm tra máy chủ."))
 }
 function bootWorkspace(){
+ selectedDate=localDay();week=monday(selectedDate);moodDate=selectedDate;
  initGreen();initStudio();
  if(typeof window.setInterval!=="function")return;
  setupTide()
@@ -225,13 +227,14 @@ function nextHint(){
 }
 function dayDock(){
  const sec=flow.log.filter(l=>l.day===localDay()).reduce((a,b)=>a+b.seconds,0);
- return `<section class="day-dock" aria-label="Không gian cá nhân">
+ return `${state.profile?.version?`<button type="button" class="ps-rhythm" data-link="personal">${text(state.profile.priority==="study"?"Học tập":state.profile.priority==="create"?"Sáng tạo":state.profile.priority==="balance"?"Cân bằng":"Công việc")} · ${text(state.profile.focusTime)} · ${text(state.profile.focusMinutes)} phút ↗</button>`:""}<section class="day-dock" aria-label="Không gian cá nhân">
  <button data-link="reminders"><span>${plannerIcon("tasks")} Lịch sắp tới</span><b data-next>${text(nextHint())}</b></button>
  <button data-link="listen"><span>Âm nhạc</span><b data-tune>${text(trackName||player.title||"Chọn tệp nhạc")}</b></button>
  <a href="#summary"><span>${plannerIcon("summary")} Hôm nay</span><b>${Math.floor(sec/60)} phút tập trung</b></a>
  <button data-link="setup" class="dock-settings" aria-label="Kết nối Spotify và Google Calendar">Kết nối</button></section>`
 }
 function tideLink(k,btn){
+ if(k==="personal")return window.dispatchEvent(new Event("breathe-profile"));
  if(k==="focus"||k==="one"){
   if(flow.until||flow.left<flow.minutes*60){
    enterTide();if(k==="one"&&flow.task!==btn.dataset.id)tideMessage("Kết thúc phiên hiện tại trước khi đổi việc.");return
@@ -389,7 +392,8 @@ const core=(function buildAssistantCore(){
     }
     for(const t of (Array.isArray(planner?.tasks)?planner.tasks:[])){
       if(!t||t.done||!validId(t.id)||!clean(t.title))continue;
-      const at=parseStamp(String(t.date??"")+"T09:00");
+      const when=/^([01]\d|2[0-3]):[0-5]\d$/.test(t.reminderTime)?t.reminderTime:"09:00";
+      const at=parseStamp(String(t.date??"")+"T"+when);
       if(validTime(at))add(make("task",t.id,t.title,at,now));
     }
     for(const a of (Array.isArray(flow?.appointments)?flow.appointments:[])){
@@ -500,6 +504,7 @@ const core=(function buildAssistantCore(){
 @media(prefers-reduced-motion:reduce){#ba-launch,#breathe-assistant,#breathe-assistant *{animation:none!important;transition:none!important}}
 `;
   style.textContent+="\n#breathe-assistant.guiding .ba-scroll>:not(#ba-guide),#breathe-assistant.guiding .ba-footer{display:none}\n#breathe-assistant #ba-guide{font-size:14px;color:#153e34;line-height:1.5;overflow-wrap:anywhere}\n#ba-guide .bg-intro{margin-bottom:16px}\n#ba-guide h3{font:italic 600 26px/1.2 \"Cormorant Garamond\",Georgia,serif;letter-spacing:-.02em;margin:12px 0;outline:none}\n#ba-guide .bg-intro h3{margin-top:0}\n#ba-guide p{font-size:12px;line-height:1.55;color:#416459;margin:9px 0 0}\n#ba-guide .bg-choices,#ba-guide .bg-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n#breathe-assistant #ba-guide button{font-size:13px;font-weight:500;min-height:40px}\n#breathe-assistant #ba-guide .bg-choices button,#breathe-assistant #ba-guide .bg-list button{border-radius:17px;display:flex;align-items:center;text-align:left;gap:9px;padding:13px 11px;background:linear-gradient(145deg,#ffffffdd,#f4fff5a8);box-shadow:inset 0 1px 0 white,0 4px 12px #0f493a0a;border:1px solid #fff}\n#breathe-assistant #ba-guide .bg-choices button:hover,#breathe-assistant #ba-guide .bg-list button:hover{background:#e3f7ed;border-color:#92c9b3}\n#ba-guide .bg-choices span{display:grid;place-items:center;flex:none;width:27px;height:27px;border-radius:50%;font-size:18px;background:#d4f1e4;color:#126149}\n#ba-guide .bg-list{display:grid;gap:9px}\n#ba-guide .bg-list button{justify-content:space-between}\n#ba-guide .bg-list b{font-size:14px;line-height:1.5}\n#ba-guide .bg-list small,#ba-guide .bg-review small{display:block;color:#4e7369;font-size:12px;margin-top:3px}\n#ba-guide .bg-list button span+span{font-size:22px}\n#ba-guide .bg-line,#ba-guide .bg-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}\n#ba-guide .bg-line{color:#466d61;font-size:12px}\n#ba-guide .bg-progress{height:4px;background:#1d67501a;border-radius:6px;overflow:hidden;margin:9px 0 18px}\n#ba-guide .bg-progress i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1d745a,#70bba1)}\n#breathe-assistant #ba-guide label{font-size:13px;min-width:0;gap:5px}\n#breathe-assistant #ba-guide :is(input,textarea,select){border-radius:13px;width:100%;min-width:0;min-height:43px;padding:10px 12px;color:#143f33;border:1px solid #28635330;background:#ffffffb8;font:inherit;box-shadow:inset 0 1px 1px #fff}\n#breathe-assistant #ba-guide :is(input,textarea,select):focus-visible{outline:2px solid #147c62;outline-offset:1px}\n#ba-guide .bg-days{display:flex;flex-wrap:wrap;gap:5px}\n#breathe-assistant #ba-guide .bg-days button{font-size:12px;min-height:35px;padding:7px 10px}\n#ba-guide .bg-review{border:1px solid #ffffffec;border-radius:20px;background:#ffffff83;padding:17px;display:grid;gap:12px}\n#ba-guide .bg-review strong{font-size:18px}\n#ba-guide .bg-review div{border-top:1px solid #205f401c;padding-top:7px}\n#ba-guide .bg-review p{margin:4px 0;color:#183c33;white-space:pre-line;font-size:14px}\n#ba-guide .bg-nav{position:sticky;bottom:-1px;padding:10px 0 2px;background:linear-gradient(transparent,#edf7ef 30%);z-index:1}\n#ba-guide .bg-link{margin:10px 0}\n@media(max-width:450px){#ba-guide .bg-pair{grid-template-columns:minmax(0,1fr)}#breathe-assistant #ba-guide :is(input,textarea,select){font-size:16px}#breathe-assistant #ba-guide .bg-choices button{flex-direction:column;align-items:flex-start;font-size:12px}}\n@media(prefers-reduced-motion:no-preference){#ba-guide form,#ba-guide .bg-intro{animation:ba-in .26s cubic-bezier(.19,1,.22,1) both}}\n";
+  style.textContent+="\n#breathe-assistant {width:min(444px,calc(100% - 28px));border-radius:29px;background:linear-gradient(150deg,rgba(255,255,250,.94),rgba(242,249,244,.89));box-shadow:0 24px 80px #042e3430,0 2px 10px #083b3010,inset 0 1px white;font:400 14px/1.5 \"Be Vietnam Pro\",sans-serif}\n#breathe-assistant .ba-head{padding:17px 20px 0;gap:6px;border:0}\n#breathe-assistant .ba-head h2{font-size:25px;margin-right:auto;letter-spacing:-.04em;font-weight:550}\n#breathe-assistant .ba-head button{width:38px;height:38px;padding:8px;margin:0;display:grid;place-items:center;background:transparent;border-color:transparent;position:relative}\n#breathe-assistant .ba-head button:hover{background:#fff;border-color:#15594715}\n#breathe-assistant .ba-head svg,#breathe-assistant .ba-input svg{display:block;width:19px;height:19px}\n#breathe-assistant .ba-head [hidden],#breathe-assistant .ba-reply:empty,#breathe-assistant .ba-error:empty,#breathe-assistant .ba-chips:empty{display:none!important}\n#breathe-assistant .ba-scroll{padding:10px 24px 20px;scrollbar-width:thin}\n#breathe-assistant .ba-footer{padding:0 24px 19px;background:transparent;border:0;color:#526c63;font-size:11px}\n#breathe-assistant #ba-guide h3{margin:12px 0 18px;color:#103e31;font-size:31px;line-height:1.14}\n#breathe-assistant #ba-guide .ps-welcome h3{font-size:35px;margin:5px 0 7px}\n#breathe-assistant #ba-guide .ps-welcome p{font-size:14px;margin:0;color:#49665c}\n#breathe-assistant #ba-guide .ps-options{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 0}\n#breathe-assistant #ba-guide .ps-options button{font-size:13px;padding:10px 13px;min-height:41px;background:#ffffffa6;border:1px solid #24594220}\n#breathe-assistant #ba-guide .ps-options button:hover{background:#def0e7;border-color:#81bba5}\n#breathe-assistant #ba-guide .ps-setup{border:none;background:none;color:#19664e;font-size:12px;padding:0 2px}\n#breathe-assistant #ba-guide .ps-next{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;text-align:left;border-radius:14px;overflow-wrap:anywhere;padding:12px 14px}\n#breathe-assistant #ba-guide .ps-next span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}\n#breathe-assistant #ba-guide .ps-next span:last-child{font-size:18px}\n#breathe-assistant .ba-input{padding:5px;gap:3px;border-radius:23px;border:1px solid #154c3824;background:#fff;align-items:center}\n#breathe-assistant .ba-input:focus-within{border-color:#26735f;box-shadow:0 0 0 3px #32785d13}\n#breathe-assistant .ba-input #ba-question{padding:10px 9px;font-size:14px;border:0;outline:none;background:transparent;box-shadow:none}\n#breathe-assistant .ba-input .ba-primary{padding:10px;display:grid;place-items:center;flex:none}\n#breathe-assistant .ba-section{margin:12px 0 0}\n#breathe-assistant .ba-reply{background:#ffffff83;border-radius:16px;font-size:13px;line-height:1.65}\n#breathe-assistant #ba-daily-plan{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65}\n#breathe-assistant #ba-guide fieldset{padding:0;margin:0;border:0;min-width:0}\n#breathe-assistant #ba-guide legend{padding:0 0 7px;font-size:13px}\n#breathe-assistant #ba-guide .ps-choices{display:flex;flex-wrap:wrap;gap:7px}\n#breathe-assistant #ba-guide .ps-choices label{position:relative;display:flex;cursor:pointer}\n#breathe-assistant #ba-guide .ps-choices input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}\n#breathe-assistant #ba-guide .ps-choices span{border-radius:24px;border:1px solid #154c3825;background:#ffffff91;padding:10px 14px;font-size:13px}\n#breathe-assistant #ba-guide .ps-choices input:checked+span{background:#105a46;color:white;border-color:#105a46}\n#breathe-assistant #ba-guide .ps-choices input:focus-visible+span{outline:2px solid #137958;outline-offset:3px}\n#breathe-assistant #ba-guide #ba-profile-form{gap:17px}\n#breathe-assistant #ba-guide .ps-plan{display:grid;gap:10px;overflow-wrap:anywhere}\n#breathe-assistant #ba-guide .ps-plan div{display:flex;align-items:baseline;gap:14px;font-size:13px;padding-top:10px;border-top:1px solid #0c4d3620}\n#breathe-assistant #ba-guide .ps-plan time{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:#40685c}\n#breathe-assistant #ba-guide .ps-check{display:flex;align-items:center;gap:10px;cursor:pointer}\n#breathe-assistant #ba-guide .ps-check input{min-height:0;flex:none;width:19px;height:19px;margin:0;accent-color:#165943}\n#breathe-assistant #ba-guide .bg-progress{height:3px;margin:7px 0 18px}\n#breathe-assistant #ba-guide .bg-nav{background:linear-gradient(transparent,#f4f9f5 25%);padding:14px 0 3px}\n#breathe-assistant #ba-guide .bg-nav .ba-primary{margin-left:auto;min-height:44px;padding:12px 19px}\n#breathe-assistant #ba-guide .bg-line button,#breathe-assistant #ba-guide .bg-nav button:not(.ba-primary){background:none;border-color:transparent;color:#426759;padding-inline:5px}\n#breathe-assistant:not([data-view=\"home\"]) .ba-scroll>[data-screen=home],\n#breathe-assistant:not([data-view=\"today\"]) .ba-scroll>[data-screen=today],\n#breathe-assistant:not([data-view=\"reminders\"]) .ba-scroll>[data-screen=reminders],\n#breathe-assistant:is([data-view=\"today\"],[data-view=\"reminders\"]) #ba-guide,\n#breathe-assistant[data-view=\"profile\"] .ba-footer{display:none}\n#breathe-assistant #ba-bell.has-due::after{content:\"\";position:absolute;right:7px;top:6px;width:8px;height:8px;border-radius:50%;background:#bf663d;box-shadow:0 0 0 2px #f7fbf6}\n#ba-launch{min-height:46px;border-radius:30px;gap:8px;padding:5px 14px 5px 5px}\n#ba-launch .ba-orb{width:34px;height:34px;font-size:19px}\nbody .ps-rhythm{display:flex;gap:8px;align-items:center;background:transparent;border:0;color:#154d3c;font:inherit;font-size:12px;padding:4px 0;text-align:left;cursor:pointer}\nbody .ps-rhythm:hover{text-decoration:underline;text-underline-offset:4px}\n@media(max-width:540px){#breathe-assistant{width:calc(100% - 16px);inset:auto 8px max(8px,env(safe-area-inset-bottom));max-height:calc(100dvh - 28px);border-radius:25px}#breathe-assistant .ba-scroll{padding:10px 17px 18px}#breathe-assistant .ba-head{padding:14px 15px 0}#breathe-assistant .ba-footer{padding:0 17px 16px}#breathe-assistant .ba-input #ba-question{font-size:16px}#breathe-assistant #ba-guide .ps-options button{font-size:12px;padding-inline:10px}}\n";
   document.head.append(style);
   const launch=document.createElement("button");
   launch.id="ba-launch";launch.type="button";launch.hidden=true;launch.setAttribute("aria-haspopup","dialog");launch.setAttribute("aria-controls","breathe-assistant");
@@ -507,16 +512,27 @@ const core=(function buildAssistantCore(){
   const dialog=document.createElement("dialog");
   dialog.id="breathe-assistant";dialog.setAttribute("aria-labelledby","ba-title");
   dialog.innerHTML=`
-  <header class="ba-head"><span class="ba-orb" aria-hidden="true">✧</span><div><h2 id="ba-title">Breathe Assistant</h2><p>Trợ lý cá nhân · Chế độ theo quy tắc</p></div><button type="button" class="ba-close" aria-label="Đóng trợ lý">×</button></header>
+<header class="ba-head">
+    <button type="button" id="ba-back" aria-label="Về trợ lý" data-ps="home" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="ba-title">Breathe</h2>
+    <button type="button" data-ps="reminders" id="ba-bell" title="Lời nhắc" aria-label="Lời nhắc"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 5-2 8h16c0-3-2-3-2-8M10 20q2 2 4 0"/></svg></button>
+    <button type="button" data-ps="profile" id="ba-person" title="Hồ sơ cá nhân" aria-label="Hồ sơ cá nhân"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg></button>
+    <button type="button" class="ba-close" aria-label="Đóng trợ lý"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+  </header>
   <div class="ba-scroll">
-    <section class="ba-hero" aria-label="Tổng quan hôm nay"><h3>Hôm nay của bạn</h3><div class="ba-metrics"><div class="ba-metric"><b id="ba-today">0</b><span>Việc hôm nay</span></div><div class="ba-metric"><b id="ba-late">0</b><span>Quá hạn</span></div><div class="ba-metric"><b id="ba-due">0</b><span>Đang nhắc</span></div></div></section>
-    <section class="ba-section"><h3>Đến giờ nhắc</h3><div class="ba-list" id="ba-inbox"></div></section>
-    <section class="ba-section"><h3>Sắp tới</h3><div class="ba-list" id="ba-next"></div></section>
-    <section class="ba-section"><h3>Hỏi trợ lý</h3><div class="ba-chips"><button type="button" data-question="Hôm nay làm gì?">Lên kế hoạch</button><button type="button" data-question="Việc sắp đến hạn">Việc sắp đến hạn</button><button type="button" data-question="Lịch sắp tới">Lịch sắp tới</button></div>
-      <div class="ba-reply" id="ba-reply" role="status">Mình sẽ giúp bạn sắp xếp những việc đã lưu. Thử nhập “Tạo việc gửi báo cáo ngày mai” hoặc chọn một câu hỏi.</div>
-      <form id="ba-chat"><label for="ba-question">Câu hỏi</label><div class="ba-input"><input id="ba-question" maxlength="160" required placeholder="Tạo việc gửi báo cáo ngày mai"><button class="ba-primary">Gửi</button></div><button id="ba-ai" type="button" hidden>Hỏi AI qua OpenCode</button></form>
-      <p class="ba-note">Gửi thông thường dùng quy tắc trên máy này. Nút Hỏi AI (bản tài khoản) gửi câu hỏi, tên và ngày của việc chưa hoàn thành, tên và thời điểm cuộc hẹn tới OpenCode để tạo gợi ý.</p></section>
-    <section class="ba-section"><h3>Lời nhắc mới</h3><form id="ba-manual"><label>Nội dung<input name="title" maxlength="160" required placeholder="Ví dụ: Gửi báo cáo"></label><label>Thời điểm · giờ Việt Nam<input name="at" type="datetime-local" required></label><div class="ba-form-actions"><p class="ba-error" id="ba-error" role="alert"></p><button class="ba-primary">Thêm lời nhắc</button></div></form></section>
+    <section class="ba-section" data-screen="home">
+      <div class="ba-reply" id="ba-reply" role="status"></div>
+      <form id="ba-chat"><div class="ba-input"><input id="ba-question" aria-label="Câu hỏi" maxlength="160" required placeholder="Tạo việc gửi báo cáo ngày mai"><button aria-label="Gửi" class="ba-primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div><button id="ba-ai" type="button" hidden>Hỏi AI qua OpenCode</button><small>Hỏi AI sẽ gửi câu hỏi, tên việc và lịch hẹn tới OpenCode.</small></form>
+    </section>
+    <section data-screen="today">
+      <div class="ba-hero"><div class="ba-metrics"><div class="ba-metric"><b id="ba-today">0</b><span>Việc hôm nay</span></div><div class="ba-metric"><b id="ba-late">0</b><span>Quá hạn</span></div><div class="ba-metric"><b id="ba-due">0</b><span>Đang nhắc</span></div></div></div>
+      <p id="ba-daily-plan"></p>
+      <button type="button" data-ps="reminders">Xem lời nhắc</button>
+    </section>
+    <section data-screen="reminders" class="ba-section"><h3>Đến giờ</h3><div class="ba-list" id="ba-inbox"></div></section>
+    <section data-screen="reminders" class="ba-section"><h3>Sắp tới</h3><div class="ba-list" id="ba-next"></div></section>
+    <section data-screen="reminders" class="ba-section"><h3>Lời nhắc mới</h3><form id="ba-manual"><label>Nội dung<input name="title" maxlength="160" required placeholder="Gửi báo cáo"></label><label>Thời điểm · giờ Việt Nam<input name="at" type="datetime-local" required></label><div class="ba-form-actions"><p class="ba-error" id="ba-error" role="alert"></p><button class="ba-primary">Thêm lời nhắc</button></div></form>
+    <p class="ba-note">Breathe nhắc khi tab đang mở và kiểm tra lại lúc bạn quay lại. Lịch riêng được nhắc trước 10 phút.</p></section>
   </div>
   <footer class="ba-footer" id="ba-mode"></footer>`;
   document.body.append(launch,dialog);
@@ -563,6 +579,7 @@ const core=(function buildAssistantCore(){
     lastData=core.summarize(state,flow,jobs,now);
     const badge=launch.querySelector(".ba-count");badge.hidden=!lastData.due.length;badge.textContent=String(Math.min(99,lastData.due.length));
     launch.setAttribute("aria-label","Mở trợ lý"+(lastData.due.length?", "+lastData.due.length+" lời nhắc đến giờ":""));
+    get("#ba-bell").classList.toggle("has-due",!!lastData.due.length);
     if(!dialog.open)return;
     const signature=JSON.stringify([lastData.daily.length,lastData.late.length,lastData.due,lastData.future.slice(0,8),account]);
     if(signature===lastView)return;
@@ -574,7 +591,7 @@ const core=(function buildAssistantCore(){
     get("#ba-inbox").innerHTML=lastData.due.slice(0,20).map(r=>jobMarkup(r,true)).join("")+(lastData.due.length>20?'<p class="ba-empty">Còn '+(lastData.due.length-20)+' lời nhắc. Xử lý các lời nhắc đầu tiên để xem tiếp.</p>':lastData.due.length?"":'<p class="ba-empty">Không có lời nhắc đến hạn.</p>');
     get("#ba-next").innerHTML=lastData.future.slice(0,8).map(r=>jobMarkup(r,false)).join("")||'<p class="ba-empty">Chưa có lời nhắc sắp tới.</p>';
     if(prev){const found=[...dialog.querySelectorAll("[data-job]")].find(b=>b.dataset.job===prev.id&&b.dataset.action===prev.action);(found||get(".ba-close")).focus({preventScroll:true});}
-    get("#ba-mode").textContent=(hosted?"Không gian tài khoản hiện tại.":"Dữ liệu lưu trên trình duyệt này.")+" Nhắc công việc có ngày lúc 09:00, lịch cá nhân trước 10 phút. Thông báo khi tab đang hiển thị; kiểm tra lại khi mở trang hoặc quay lại. Google Calendar vẫn dùng kết nối riêng.";
+    get("#ba-mode").textContent=hosted?"@"+currentUser.username+" · "+(dirty||saving?"Đang đồng bộ":"Tài khoản riêng"):"Lưu trên trình duyệt này";
   }
   function safeRefresh(notify){
     try{refresh(notify);window.BreatheAssistantReady=ready();}
@@ -620,6 +637,22 @@ const core=(function buildAssistantCore(){
     if(result.error){error.textContent=result.error;return}
     if(setJobs(result.jobs)){error.textContent="Đã thêm lời nhắc.";manual.reset();manual.elements.at.value=core.localStamp(now+15*60000);safeRefresh(false)}
   };
+function starterPlan(profile,now=Date.now()){
+  const {priority,interest,role,goal,focusTime}=profile;
+  const subject=(interest||role||"chủ đề đã chọn").slice(0,55);
+  const plans={
+    work:["Hoàn thành một dự án",0,["Xác định kết quả cần bàn giao","Làm bản nháp đầu tiên","Xin phản hồi và chọn một điểm cần sửa"]],
+    study:["Học "+(interest||"một kỹ năng mới"),4,["Chọn một bài học về "+subject,"Thực hành một bài tập ngắn","Ghi lại ba điều đã học"]],
+    balance:["Dành thời gian cho bản thân",5,["Chọn một khoảng nghỉ trong ngày","Dành thời gian cho "+(interest||"một hoạt động yêu thích"),"Ghi lại điều giúp mình thấy dễ chịu hơn"]],
+    create:["Hoàn thành một sản phẩm sáng tạo",6,["Tìm ba ý tưởng cho "+subject,"Phác thảo một phiên bản","Chọn một chi tiết để hoàn thiện"]]
+  };
+  const [label,area,titles]=plans[priority]||plans.work;
+  const title=(goal.trim()||label).slice(0,140);
+  const today=new Date(now+25200000).toISOString().slice(0,10);
+  const first=Date.parse(today+"T"+focusTime+":00+07:00")>now?0:1;
+  const day=i=>new Date(now+25200000+(i+first)*86400000).toISOString().slice(0,10);
+  return {title,area,tasks:titles.map((t,i)=>({title:t.slice(0,140),date:day(i)}))};
+}
   function installPlannerGuide(){
   const host=document.createElement("section");
   host.id="ba-guide";
@@ -639,23 +672,13 @@ const core=(function buildAssistantCore(){
       {title:"Tự tin giao tiếp tiếng Anh",days:90,category:"Học tập",area:4,steps:["Chọn chủ đề luyện nói","Luyện hội thoại mỗi tuần","Ghi âm để so sánh tiến bộ"]}
     ]
   };
-  let draft=null,step=0,linkedGoal=null;
+  let draft=null,step=0,linkedGoal=null,returnControl;
   const dateIn=days=>core.localDay(Date.now()+days*86400000);
   const pretty=value=>value?value.split("-").reverse().join("/"):"Chưa xếp ngày";
   const btn=(action,label,extra="")=>`<button type="button" data-guide="${action}" ${extra}>${label}</button>`;
   const chosen=(a,b)=>a===b?' selected':"";
   const guest=()=>hosted?currentUser?.id:"local";
-  function home(){
-    step=0;draft=null;dialog.classList.remove("guiding");
-    const name=String(state.displayName||currentUser?.username||"").trim().slice(0,45);
-    get(".ba-hero h3").textContent=name?"Chào "+name+"!":"Hôm nay của bạn";
-    const goal=state.goals.find(g=>g.id===linkedGoal);
-    host.innerHTML=`<div class="bg-intro"><h3>${goal?"Bắt đầu bằng một việc nhỏ":"Bạn muốn làm gì trước?"}</h3>
-    ${goal?`<p>${esc(goal.title)}</p>${btn("linked","Tạo việc cho mục tiêu vừa lưu","class='bg-link'")}`:""}
-    <div class="bg-choices">${btn("task",'<span aria-hidden="true">✓</span>Tạo công việc')}${btn("goal",'<span aria-hidden="true">◎</span>Tạo mục tiêu')}</div>
-    <p>Mình sẽ hướng dẫn từng bước và điền sẵn biểu mẫu.</p></div>`;
-    scroll.scrollTop=0;
-  }
+  function home(){step=0;draft=null;dialog.classList.remove("guiding");}
   function start(kind,seed="",link=""){
     if(!ready()||!Object.hasOwn(labels,kind))return;
     draft={kind,user:guest(),title:seed.trim().slice(0,140),date:"",due:"",goalId:link,category:"",area:lifeAreas[0],note:""};
@@ -693,7 +716,7 @@ const core=(function buildAssistantCore(){
     draft.title=draft.title.trim();
   }
   function renderStep(n){
-    step=n;dialog.classList.add("guiding");
+    step=n;dialog.dataset.view="guide";dialog.classList.add("guiding");get("#ba-person").hidden=true;get("#ba-bell").hidden=true;get("#ba-back").hidden=true;get("#ba-title").textContent="Breathe";
     const goal=draft.kind==="goal",kind=labels[draft.kind],when=goal?"due":"date";
     const title=n===1?"Chọn một mẫu để bắt đầu":n===2?(goal?"Bạn muốn đạt điều gì?":"Bạn cần làm việc gì?"):"Kiểm tra bản nháp";
     const options=state.goals.map(g=>`<option value="${esc(g.id)}"${chosen(g.id,draft.goalId)}>${esc(g.title)}</option>`).join("");
@@ -752,8 +775,8 @@ const core=(function buildAssistantCore(){
     const a=b.dataset.guide;
     if(a==="task"||a==="goal")return start(a);
     if(a==="linked")return start("task","",linkedGoal);
-    if(!draft||draft.user!==guest())return home();
-    if(a==="cancel"||a==="back"&&step===1){home();host.querySelector("button")?.focus();return}
+    if(!draft||draft.user!==guest())return returnControl();
+    if(a==="cancel"||a==="back"&&step===1){returnControl();host.querySelector("button")?.focus();return}
     if(a==="back"){capture();return renderStep(step-1)}
     if(a==="pick"||a==="custom")return choose(a==="pick"?Number(b.dataset.template):-1);
     if(a==="date"||a==="clear")host.querySelector('input[type="date"]').value=a==="clear"?"":dateIn(Number(b.dataset.days));
@@ -774,7 +797,149 @@ const core=(function buildAssistantCore(){
     e.preventDefault();e.stopImmediatePropagation();
     input.value="";start(match[1].toLocaleLowerCase("vi")==="mục tiêu"?"goal":"task",match[2]);
   },true);
-  launch.addEventListener("click",()=>{if(ready()&&dialog.open)home()});
+function installPersonalSpace(){
+  const addressOptions=["Bạn","Anh","Chị","Chỉ dùng tên"];
+  const priorities={work:"Công việc",study:"Học tập",balance:"Cân bằng",create:"Sáng tạo"};
+  let person=null,phase=0,review=null;
+  returnControl=landing;
+  const panel=get(".ba-scroll");
+  
+  
+  const view=(name)=>{
+    dialog.dataset.view=name;
+    dialog.classList.remove("guiding");
+    panel.scrollTop=0;
+    get("#ba-title").textContent=({home:"Breathe",profile:"Không gian riêng",reminders:"Lời nhắc",today:"Hôm nay",guide:"Breathe"})[name]||"Breathe";
+    get("#ba-back").hidden=name==="home"||name==="guide"||name==="profile";
+    get("#ba-person").hidden=name!=="home";
+    get("#ba-bell").hidden=name!=="home";
+  };
+  const headline=()=>{const p=state.profile||{},name=String(state.displayName||currentUser?.username||"").trim().slice(0,40);
+    const prefix=["Anh","Chị"].includes(p.address)?p.address.toLowerCase()+" ":"";
+    return name?"Chào "+prefix+name:"Chào bạn";
+  };
+  function landing(){
+    view("home");home();
+    const goal=state.goals.find(g=>g.id===linkedGoal);
+    const data=lastData||core.summarize(state,flow,[],Date.now());
+    const task=[...data.late,...data.daily,...data.upcoming,...data.undated][0];
+    const subtitle=task?(data.late.length?"Có "+data.late.length+" việc quá hạn.":"Việc tiếp theo"):"Bạn muốn bắt đầu từ đâu?";
+    const action=goal?btn("linked","Tạo việc cho mục tiêu vừa lưu","class='ps-next'"):
+      task?`<button type="button" data-ps="focus" class="ps-next"><span>${esc(task.title)}</span><span aria-hidden="true">▷</span></button>`:"";
+    host.innerHTML=`<div class="ps-welcome"><h3>${esc(headline())}</h3><p>${esc(goal?goal.title:subtitle)}</p>${action}</div>
+      <div class="ps-options">${btn("task","＋ Công việc","aria-label='Tạo công việc'")}${btn("goal","◎ Mục tiêu","aria-label='Tạo mục tiêu'")}<button type="button" data-ps="today">Hôm nay</button></div>
+      ${!state.profile?'<button type="button" class="ps-setup" data-ps="profile">Thiết lập không gian riêng →</button>':""}`;
+    const focus=host.querySelector('[data-ps="focus"]');
+    if(focus)focus.onclick=()=>{if(!ready())return;dialog.close();tideLink("one",{dataset:{id:task.id}})};
+    get("#ba-reply").textContent="";
+    get("#ba-question").value="";
+    get("#ba-mode").textContent=hosted?"@"+currentUser.username+" · "+(dirty||saving?"Đang đồng bộ":"Tài khoản riêng"):"Lưu trên trình duyệt này";
+    panel.scrollTop=0;
+  }
+  function begin(){
+    const p=state.profile||{};
+    person={user:guest(),name:String(state.displayName||"").slice(0,40),address:addressOptions.includes(p.address)?p.address:"Bạn",
+      role:String(p.role||"").slice(0,55),interest:String(p.interest||"").slice(0,55),
+      priority:Object.hasOwn(priorities,p.priority)?p.priority:"work",goal:String(p.goal||"").slice(0,115),
+      focusTime:/^([01]\d|2[0-3]):[0-5]\d$/.test(p.focusTime)?p.focusTime:"09:00",
+      focusMinutes:[15,25,45].includes(p.focusMinutes)?p.focusMinutes:25,
+      addPlan:!p.version&&!state.goals.length&&!state.tasks.length};
+    review=null;draw(1);
+  }
+  function collect(){
+    for(const el of host.querySelectorAll("[name]")){
+      if(!Object.hasOwn(person,el.name)||el.name==="user"||el.type==="radio"&&!el.checked)continue;
+      person[el.name]=el.type==="checkbox"?el.checked:el.name==="focusMinutes"?Number(el.value):el.value.trim();
+    }
+  }
+  function draw(n){
+    view("profile");phase=n;
+    const input=(key,label,ph,max,required="")=>`<label>${label}<input autocomplete="off" name="${key}" placeholder="${ph}" maxlength="${max}" value="${esc(person[key])}" ${required}></label>`;
+    const choices=(key,label,items)=>`<fieldset><legend>${label}</legend><div class="ps-choices">${items.map(([k,l])=>`<label><input type="radio" name="${key}" value="${esc(k)}" ${String(person[key])===String(k)?"checked":""}><span>${esc(l)}</span></label>`).join("")}</div></fieldset>`;
+    const headings=["Mình nên gọi bạn là gì?","Một chút về bạn","Điều gì quan trọng nhất?","Khi nào bạn dễ tập trung?","Kế hoạch của bạn"];
+    let body="";
+    if(n===1)body=input("name","Tên hiển thị","Tên hoặc biệt danh",40,"required")+choices("address","Cách xưng hô",addressOptions.map(x=>[x,x]));
+    if(n===2)body=input("role","Bạn đang làm gì?","Ví dụ: Thiết kế sản phẩm",55)+input("interest","Bạn thích điều gì?","Ví dụ: Nhiếp ảnh",55)+'<p>Có thể để trống cả hai mục.</p>';
+    if(n===3)body=choices("priority","Ưu tiên hiện tại",Object.entries(priorities))+input("goal","Mục tiêu của bạn","Để trống để nhận gợi ý",115);
+    if(n===4)body=`<label>Giờ tập trung · Việt Nam<input type="time" name="focusTime" required value="${esc(person.focusTime)}"></label>`+choices("focusMinutes","Độ dài một phiên",[15,25,45].map(n=>[n,n+" phút"]))+'<p>Giờ này dùng để nhắc các việc trong kế hoạch mới khi trang đang mở.</p>';
+    if(n===5){
+      review=starterPlan(person);
+      const existing=state.goals.some(g=>g.title.trim().toLocaleLowerCase("vi")===review.title.trim().toLocaleLowerCase("vi"));
+      if(existing)person.addPlan=false;
+      body=`<p>${esc(person.name)} · ${esc(priorities[person.priority])} · ${esc(person.focusTime)} · ${person.focusMinutes} phút</p>
+        <div class="ps-plan"><strong>${esc(review.title)}</strong>
+        ${review.tasks.map(t=>`<div><time>${pretty(t.date).slice(0,5)}</time><span>${esc(t.title)}</span></div>`).join("")}</div>
+        ${existing?'<p>Mục tiêu này đã có trong sổ. Breathe chỉ cập nhật hồ sơ.</p>':'<label class="ps-check"><input name="addPlan" type="checkbox" '+(person.addPlan?'checked':'')+'>Thêm mục tiêu và 3 việc vào sổ</label>'}
+        <p>${hosted?"Lưu cho tài khoản @"+esc(currentUser.username)+".":"Lưu trên trình duyệt này. Người dùng cùng hồ sơ trình duyệt có thể xem dữ liệu."}</p>`;
+    }
+    host.innerHTML=`<div class="bg-line"><span>${n} / 5</span><button type="button" data-ps="skip">Để sau</button></div>
+    <div class="bg-progress" aria-hidden="true"><i style="width:${20*n}%"></i></div><h3 tabindex="-1">${headings[n-1]}</h3>
+    <form id="ba-profile-form">${body}<div role="alert" class="ba-error"></div><div class="bg-nav">${n>1?'<button type="button" data-ps="previous">Quay lại</button>':""}<button type="submit" class="ba-primary">${n===5?"Lưu và mở sổ":n===4?"Xem kế hoạch":"Tiếp tục"}</button></div></form>`;
+    host.querySelector("h3").focus({preventScroll:true});
+    panel.scrollTop=0;
+  }
+  function saveProfile(){
+    const p=person;
+    if(!ready()||p.user!==guest()||!review)return;
+    const profile={version:1,address:p.address,role:p.role,interest:p.interest,priority:p.priority,goal:p.goal,focusTime:p.focusTime,focusMinutes:p.focusMinutes};
+    const add=p.addPlan&&!state.goals.some(g=>g.title.trim().toLocaleLowerCase("vi")===review.title.trim().toLocaleLowerCase("vi"));
+    const id=uid(),previous=flow;
+    const idle=!flow.until&&flow.left===flow.minutes*60;
+    const tasks=add?review.tasks.map(t=>({...t,id:uid(),done:false,goalId:id,reminderTime:p.focusTime})):[];
+    if(idle)flow={...flow,minutes:p.focusMinutes,left:p.focusMinutes*60,task:tasks[0]?.id||flow.task};
+    const saved=update(next=>{
+      next.displayName=p.name;next.profile=profile;
+      if(add){
+        next.goals.push({id,title:review.title,category:priorities[p.priority],area:lifeAreas[review.area],due:"",note:"",steps:[]});
+        next.tasks.push(...tasks);
+      }
+    });
+    if(!saved){flow=previous;host.querySelector("[role=alert]").textContent="Chưa lưu được. Hãy kiểm tra dung lượng trình duyệt.";return}
+    if(!hosted&&idle)storeFlow();
+    if(add){selectedDate=tasks[0].date;week=monday(selectedDate);moodDate=selectedDate}
+    dialog.close();if(route()!=="today")location.hash="today";else render();
+    safeRefresh(false);
+    alertToast(hosted?"Đang đồng bộ hồ sơ…":add?"Đã thêm kế hoạch ba ngày.":"Đã lưu hồ sơ trên trình duyệt.");
+  }
+  function action(e){
+    const b=e.target.closest("[data-ps]");
+    if(!b||!ready())return;
+    const a=b.dataset.ps;
+    if(a==="profile")begin();
+    else if(a==="skip"||a==="home"){person=null;landing()}
+    else if(a==="previous"&&person){collect();draw(phase-1)}
+    else if(a==="reminders"||a==="today"){
+      safeRefresh(false);view(a);
+      if(a==="today")get("#ba-daily-plan").textContent=core.answer("Hôm nay",lastData).replace("25 phút",(state.profile?.focusMinutes||25)+" phút").replace(" Đây là gợi ý theo quy tắc, chưa sử dụng mô hình AI.","");
+    }
+  }
+  dialog.addEventListener("click",action);
+  host.addEventListener("submit",e=>{
+    if(e.target.id!=="ba-profile-form")return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(!ready()||!person||person.user!==guest())return;
+    collect();
+    if(phase===1&&!person.name){host.querySelector("[role=alert]").textContent="Hãy nhập tên bạn muốn dùng.";return}
+    if(phase===4&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(person.focusTime))return;
+    if(phase===5)saveProfile();else draw(phase+1);
+  },true);
+  let firstVisit=true;
+  function welcome(){
+    if(!ready()||!firstVisit||document.hidden)return;
+    if(state.profile?.version||state.tasks.length||state.goals.length||state.habits.length||state.vision.length||location.search.includes("state=")||route()!=="today"||flow.until){firstVisit=false;return}
+    if(document.querySelector("dialog[open]"))return;
+    const key="breathe.welcome.v3."+(hosted?currentUser.id:"guest");
+    firstVisit=false;
+    try{if(localStorage.getItem(key))return;localStorage.setItem(key,"1")}catch{}
+    launch.hidden=false;launch.click();if(dialog.open)begin();
+  }
+  launch.addEventListener("click",()=>{if(ready()&&dialog.open){firstVisit=false;landing()}});
+  dialog.addEventListener("close",()=>{person=null;review=null;phase=0;dialog.dataset.view="home"});
+  window.addEventListener("breathe-profile",()=>{if(!ready())return;if(!dialog.open)launch.click();if(dialog.open)begin()});
+  document.addEventListener("visibilitychange",welcome);
+  const welcomeTimer=window.setInterval(()=>{if(!firstVisit)window.clearInterval(welcomeTimer);else welcome()},700);
+}
+  installPersonalSpace();
   dialog.addEventListener("close",()=>{draft=null;step=0;host.replaceChildren();dialog.classList.remove("guiding")});
 }
   installPlannerGuide();
