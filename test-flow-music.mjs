@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 const src=readFileSync(new URL("./public/flow-music.js",import.meta.url),"utf8");
 const requests=[],notes=[];
-const env={window:{},URL,document:{createElement:()=>({}),head:{append(){}}},clockVN:()=>"10:00",flow:{until:10},currentUser:null,authGeneration:1,sToken:"mock",localOn:false,nextSpotify:0,tideMessage:x=>notes.push(x),localStorage:{getItem:()=>JSON.stringify({auto:true})}};
+const env={player:{},window:{},URL,document:{createElement:()=>({}),head:{append(){}}},clockVN:()=>"10:00",flow:{until:10},currentUser:null,authGeneration:1,sToken:"mock",localOn:false,nextSpotify:0,tideMessage:x=>notes.push(x),localStorage:{getItem:()=>JSON.stringify({auto:true,url:"https://open.spotify.com/playlist/37i9dQZF1DWZZbwlv3Vmtr"})}};
 const ctx=vm.createContext(env);vm.runInContext(src,ctx);
 const music=env.window.FlowMusic,pref=music.prefs();
 assert.equal(pref.name,"Focus Flow");
@@ -24,3 +24,14 @@ requests.length=0;await music.sync(true);await music.sync(false);assert.equal(re
 current.is_playing=false;await music.sync(true);current.is_playing=true;current.device.id="other";await music.sync(false);assert.ok(!requests.some(r=>r[0].includes("pause")));
 env.sToken="";await music.sync(true);assert.equal(notes.length,1);
 console.log("PASS · priorities, calendar, yesterday, link validation, Spotify ownership, pause, no token");
+
+env.localStorage.getItem=()=>null;
+const nct="https://www.nhaccuatui.com/me/recently-played";
+assert.equal(music.prefs().url,nct);assert.equal(music.prefs().auto,false);
+let tabs=[];
+env.window.open=(...args)=>tabs.push(args);
+await music.sync(true,true);assert.equal(tabs.length,0);
+env.localStorage.getItem=()=>JSON.stringify({url:nct,openOnStart:true});
+await music.sync(true,true);await music.sync(false);await music.sync(true,false);
+assert.equal(tabs.length,1);assert.equal(tabs[0][0],nct);
+console.log("PASS · NhacCuaTui recent, only open once on new timer with opt-in");
