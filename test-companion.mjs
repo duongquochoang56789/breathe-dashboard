@@ -31,3 +31,23 @@ assert.equal(parse("Tầm nhìn sống gần biển; Mục tiêu chạy 5 km; Nh
 assert.equal(goals.length,1);
 assert.throws(()=>parse("Việc A;".repeat(13)));
 console.log("Context, classification, date rollover, edits, linkage and record formats OK");
+
+assert.equal(parse("Nhắc tôi gọi cho Mai lúc 9h")[0].title,"Gọi cho Mai");
+assert.equal(parse("Đặt vé máy bay đi Đà Nẵng ngày mai")[0].title,"Đặt vé máy bay đi Đà Nẵng");
+assert.equal(parse("Tôi muốn đặt mục tiêu chạy 5km trong 3 tháng")[0].due,"2027-03-30");
+assert.equal(parse("Đọc 12 cuốn sách trong năm 2027")[0].title,"Đọc 12 cuốn sách");
+assert.equal(timing("sau 2 tháng",ctx.today).date,"2027-02-28");
+assert.deepEqual(parse("mua gạo và mua rau ngày mai").map(d=>d.date),["2026-12-31","2026-12-31"]);
+
+const saved={goals:structuredClone(goals),vision:[],habits:[],tasks:[]};
+const batch=parse("Tầm nhìn sống gần biển; Mục tiêu chạy 5 km; Nhắc anh tập lúc 6h sáng mai; thói quen đi bộ");
+BreathePlanner.append(saved,batch);
+const loaded=JSON.parse(JSON.stringify(saved));
+assert.equal(loaded.tasks[0].goalId,loaded.goals[1].id);
+assert.equal(loaded.tasks[0].reminderTime,"06:00");
+assert.equal(loaded.tasks[0].done,false);
+assert.equal(loaded.habits[0].title,"Đi bộ");
+assert.equal(loaded.vision[0].title,"Sống gần biển");
+assert.deepEqual(loaded.goals[0],goals[0]);
+assert.ok(!JSON.stringify(loaded).includes('"kind"'));
+console.log('Linked batch saved in the native workspace schema without overwriting prior goals.');
