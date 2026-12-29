@@ -260,14 +260,96 @@ try{
     ['/favicon.svg','image/svg+xml'],
     ['/robots.txt','text/plain'],
     ['/sitemap.xml','application/xml'],
-    ['/manifest.webmanifest','application/manifest+json']
+    ['/manifest.webmanifest','application/manifest+json'],
+    ['/map.css','text/css'],
+    ['/map.js','text/javascript']
   ]){
     const r=await send(assetPath,'GET');
     assert.equal(r.status,200,`Expected 200 for ${assetPath}`);
     assert.ok((r.headers.get('content-type')||'').includes(expectedMime),`Unexpected MIME for ${assetPath}: ${r.headers.get('content-type')}`);
   }
 
-  console.log('PASS · health, config, multi-origin, HSTS/Secure cookie, 409 conflict payload, export, reset/change password, logout-all, revoke/delete, VACUUM backup, 3-way mergeWorkspace, cross-week/cross-year habitStreak, SEO/PWA MIME types');
+  // 14. HTML pages load map.css, map.js, #map nav link & preserve strict CSP
+  for(const htmlFile of ['preview.html','index.html']){
+    const html=await readFile(new URL('./public/'+htmlFile,import.meta.url),'utf8');
+    assert.match(html,/href="map\.css"/,`${htmlFile} should link map.css`);
+    assert.match(html,/src="map\.js"/,`${htmlFile} should load map.js`);
+    assert.match(html,/<a href="#map">Bản đồ<\/a>/,`${htmlFile} should have #map nav link`);
+    const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+    assert.ok(csp,`${htmlFile} should keep CSP meta tag`);
+    const scriptSrc=(csp[1].match(/script-src[^;]*/)||[''])[0];
+    assert.equal(scriptSrc.includes("'unsafe-inline'"),false,`${htmlFile} script-src must not allow unsafe-inline`);
+  }
+
+  // 15. Unit test public/map.js buildBreatheMapTree mapper
+  const mapSrc=await readFile(new URL('./public/map.js',import.meta.url),'utf8');
+  const mapCtx={window:undefined,document:undefined,localStorage:{getItem:()=>null,setItem:()=>{}},console};
+  vm.createContext(mapCtx);
+  vm.runInContext(mapSrc,mapCtx);
+
+  const emptyPlanner={goals:[],tasks:[],habits:[],moods:{},vision:[]};
+  const emptyTree=mapCtx.buildBreatheMapTree(emptyPlanner,{log:[]},{
+    lifeAreas:['Sự nghiệp','Tài chính','Sức khỏe thể chất','Mối quan hệ','Phát triển bản thân','Sức khỏe tinh thần'],
+    areaColors:['#88b89c','#dec090','#f1a6a2','#92c9c7','#829bd3','#c0aedc'],
+    areaFor:g=>g.area||'Sự nghiệp',
+    completedGoal:g=>g.steps.length>0&&g.steps.every(s=>s.done),
+    weekKeys:()=>['2027-01-01','2027-01-02','2027-01-03'],
+    habitStreak:()=>0,
+    habitStage:()=> 'seed',
+    localDay:()=> '2027-01-01'
+  });
+  assert.equal(emptyTree.isEmpty,true);
+  assert.equal(emptyTree.children.length,4);
+  assert.equal(emptyTree.rollup.goalsCount,0);
+
+  const samplePlanner={
+    displayName:'Hoàng',
+    goals:[
+      {id:'g1',title:'Ship App',area:'Sự nghiệp',due:'2027-06-01',steps:[{id:'s1',title:'Build',done:true},{id:'s2',title:'Launch',done:false}]},
+      {id:'g2',title:'Run 5km',area:'Sức khỏe thể chất',steps:[{id:'s3',title:'3km',done:true}]}
+    ],
+    tasks:[
+      {id:'t1',title:'Linked task',date:'2027-01-01',goalId:'g1',done:false},
+      {id:'t2',title:'Standalone task',date:'2027-01-02',goalId:'',done:false}
+    ],
+    habits:[
+      {id:'h1',title:'Breathe 5m',dates:{'2027-01-01':true,'2027-01-02':true,'2027-01-03':true}}
+    ],
+    moods:{'2027-01-01':'Bình yên'}
+  };
+  const sampleFlow={log:[{id:'l1',day:'2027-01-01',seconds:1200}]};
+  const sampleTree=mapCtx.buildBreatheMapTree(samplePlanner,sampleFlow,{
+    lifeAreas:['Sự nghiệp','Tài chính','Sức khỏe thể chất','Mối quan hệ','Phát triển bản thân','Sức khỏe tinh thần'],
+    areaColors:['#88b89c','#dec090','#f1a6a2','#92c9c7','#829bd3','#c0aedc'],
+    areaFor:g=>g.area||'Sự nghiệp',
+    completedGoal:g=>g.steps.length>0&&g.steps.every(s=>s.done),
+    weekKeys:()=>['2027-01-01','2027-01-02','2027-01-03'],
+    habitStreak:()=>3,
+    habitStage:c=>c>=3?'bud':'seed',
+    stageLabels:{seed:'Hạt giống',sprout:'Mầm non',bud:'Nụ hoa',bloom:'Nở rộ'},
+    localDay:()=> '2027-01-01'
+  });
+  assert.equal(sampleTree.isEmpty,false);
+  assert.equal(sampleTree.title,'Hoàng · 2027');
+  assert.equal(sampleTree.rollup.goalsCount,2);
+  assert.equal(sampleTree.rollup.completedGoals,1);
+  assert.equal(sampleTree.rollup.tasksTotal,2);
+  assert.equal(sampleTree.rollup.maxStreak,3);
+  assert.equal(sampleTree.children.length,4); // career, health, unlinked tasks, habits
+  const career=sampleTree.children.find(a=>a.id==='area-0');
+  assert.equal(career.children.length,1);
+  assert.equal(career.children[0].children.length,3); // 2 steps + 1 linked task
+  assert.equal(career.children[0].progress.done,1);
+  assert.equal(career.children[0].progress.total,2);
+  const unlinked=sampleTree.children.find(a=>a.id==='area-unlinked');
+  assert.equal(unlinked.children.length,1);
+  assert.equal(unlinked.children[0].title,'Standalone task');
+  const habitsArea=sampleTree.children.find(a=>a.id==='area-habits');
+  assert.equal(habitsArea.children.length,1);
+  assert.equal(habitsArea.children[0].streak,3);
+  assert.equal(habitsArea.children[0].weekCount,3);
+
+  console.log('PASS · health, config, multi-origin, HSTS/Secure cookie, 409 conflict payload, export, reset/change password, logout-all, revoke/delete, VACUUM backup, 3-way mergeWorkspace, cross-week/cross-year habitStreak, SEO/PWA MIME types, map assets/CSP/tree mapper');
 }finally{
   app.close();
   await rm(dir,{recursive:true,force:true});

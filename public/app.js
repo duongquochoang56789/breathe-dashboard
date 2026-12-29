@@ -12,7 +12,7 @@ const moods = ["Nhiều năng lượng","Bình yên","Bình thường","Hơi m�
 const stageLabels = {seed:"Hạt giống",sprout:"Mầm non",bud:"Nụ hoa",bloom:"Nở rộ"};
 const routes = {
   today:["Hôm nay","Thêm việc","task"], vision:["Bảng tầm nhìn","Thêm thẻ","vision"],
-  goals:["Mục tiêu","Thêm mục tiêu","goal"], tasks:["Công việc","Thêm việc","task"],
+  goals:["Mục tiêu","Thêm mục tiêu","goal"], map:["Bản đồ","Thêm mục tiêu","goal"], tasks:["Công việc","Thêm việc","task"],
   habits:["Thói quen","Thêm thói quen","habit"], summary:["Tổng kết"]
 };
 
@@ -244,11 +244,12 @@ function summaryView() {
       </section>
     </div>`;
 }
-const views = {today:homeScreen,vision:visionScreen,goals:planScreen,tasks:taskScreen,habits:habitsView,summary:dashboardScreen};
+const views = {today:homeScreen,vision:visionScreen,goals:planScreen,map:mapScreen,tasks:taskScreen,habits:habitsView,summary:dashboardScreen};
 
 function render() {
   const page = route();
   const lastNav = document.querySelector("nav [aria-current]")?.getBoundingClientRect?.();
+  const prevPage = renderedPage;
 
   document.querySelectorAll("nav a").forEach(link=>{
     if (link.hash===`#${page}`) link.setAttribute("aria-current","page");
@@ -256,6 +257,7 @@ function render() {
   });
   const entering = renderedPage !== page;
   renderedPage = page;
+  if (prevPage === "map" && page !== "map" && typeof unmountMapView === "function") unmountMapView();
   document.title = page === "today"
     ? "Breathe · Không gian tập trung & Sổ kế hoạch 2027"
     : `${routes[page][0]} · Breathe · My 2027`;
@@ -263,6 +265,10 @@ function render() {
   main.dataset.page=page;
   main.classList.toggle("is-entering", entering);
   document.getElementById("greeting").textContent = [state.displayName || "Breathe",fullDate.format(calendarDate(selectedDate))].join("   ·   ");
+  if (!entering && page === "map" && main.querySelector("#breathe-map-app") && typeof refreshMapView === "function") {
+    refreshMapView();
+    return;
+  }
   const oldDials=entering?[]:[...main.querySelectorAll(".dial")].map(el=>el.style.getPropertyValue("--amount"));
   const previousCover = page==="today" && !entering ? main.querySelector(".cover") : null;
   const markup=views[page]();
@@ -280,6 +286,7 @@ function render() {
     }
   }
   if(!retainedCover)main.innerHTML=markup;
+  if(page==="map" && typeof mountMapView === "function") mountMapView(main);
   motionAfterRender(main,entering,page);
   if(entering) {
     animateNav(lastNav);

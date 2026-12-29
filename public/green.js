@@ -195,6 +195,7 @@ function plannerIcon(name) {
     goals:'M20.5 10A9 9 0 1 1 14 3.5M16 11A4.5 4.5 0 1 1 13 8M12 12L18 6M17 7V4L20 1V4H23L20 7Z',
     tasks:'M9 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V12M7 12L11 16L21 4',
     habits:'M12 22Q13 13 6 7M12 17Q12 11 18 7 M11 13C4 14 2 9 2 4C8 4 13 7 11 13ZM13 12C11 6 16 3 22 2C22 9 19 13 13 12Z',
+    map:'M4 12H10M10 12L14 6H20M10 12L14 18H20M3 10H5V14H3ZM19 4H21V8H19ZM19 16H21V20H19Z',
     summary:'M3 3V21H22M8 17V12M13 17V5M18 17V9'
   };
   return `<svg class="ink-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="${ink[name]}"/></svg>`;
@@ -221,7 +222,7 @@ function homeScreen() {
       <section class="card mini-habits"><h3>${plannerIcon("habits")}<a href="#habits">Thói quen</a></h3><div class="dot-row"><span></span>${days.map(day=>`<small>${day}</small>`).join("")}</div>
       ${entries.map(h=>`<div class="dot-row"><span>${text(h.title)}</span>${dates.map(d=>checkButton(h.title+" "+short(d),h.dates[d],"toggle-habit",h.id,`data-date="${d}"`)).join("")}</div>`).join("")||addButton("Thói quen","habit")}</section>
     </div>
-    <div class="shortcuts">${[["vision","Tầm nhìn"],["goals","Mục tiêu"],["tasks","Công việc"],["habits","Thói quen"],["summary","Tổng quan"]].map(([id,label])=>`<a class="card" href="#${id}">${plannerIcon(id)}${label}</a>`).join("")}</div>
+    <div class="shortcuts">${[["vision","Tầm nhìn"],["goals","Mục tiêu"],["map","Bản đồ"],["tasks","Công việc"],["habits","Thói quen"],["summary","Tổng quan"]].map(([id,label])=>`<a class="card" href="#${id}">${plannerIcon(id)}${label}</a>`).join("")}</div>
     <div class="trio">
       <section class="card"><h3>Tuần này</h3><p class="quiet">${dateRange(dates)}</p><p>${weekly.filter(t=>t.done).length} / ${weekly.length} việc hoàn thành</p>${progress(weekly.filter(t=>t.done).length,weekly.length,"Công việc trong tuần")}</section>
       <section class="card"><h3>Nhịp thói quen</h3><div class="row">${ring(habitsCount(dates),7*state.habits.length)}${miniBars(counts,days)}</div></section>
