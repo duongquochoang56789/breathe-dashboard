@@ -49,10 +49,21 @@ function morningPicks(planner, flow, events, now = Date.now()) {
     if(g)score+=8;
     const due = dueAt(t);
     if (nextAt != null && due > now && due <= nextAt) { score += 60; reason = "Trước lịch hẹn "+clockVN(nextAt); }
-    ranked.push({ id: t.id, title: t.title, reason, score, i });
+    // A flexible generated session is distinct from ordinary overdue client work.
+    // Keep its date/reminder untouched; only cap its representation in the morning list.
+    const catchup = diff > 0 && g?.journey?.version === 1 && Number.isInteger(t.journeyWeek);
+    if (catchup) reason = "Buổi đã lỡ · có thể dời trong Hành trình";
+    ranked.push({ id: t.id, title: t.title, reason, score, i, catchup, goalId: t.goalId });
   });
-  ranked.sort((a, b) => b.score - a.score || a.i - b.i);
-  return { picks: ranked.slice(0, 3).map(({ id, title, reason }) => ({ id, title, reason })), nextAt };
+  ranked.sort((a, b) => Number(a.catchup)-Number(b.catchup) || b.score-a.score || a.i-b.i);
+  const seen = new Set();
+  const visible = ranked.filter(p => {
+    if (!p.catchup) return true;
+    if (seen.has(p.goalId)) return false;
+    seen.add(p.goalId);
+    return true;
+  });
+  return { picks: visible.slice(0, 3).map(({ id, title, reason }) => ({ id, title, reason })), nextAt };
 }
 
 const FlowMusic=(()=>{
