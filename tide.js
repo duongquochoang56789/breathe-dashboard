@@ -103,6 +103,7 @@ function mergeWorkspace(base,remote,local){
   ...(mergeScalar(bh,rh,lh)||{}),
   dates:mergeKeyedMap(bh?.dates,rh?.dates,lh?.dates)
  }));
+ if(bp.coach||rp.coach||lp.coach){planner.coach=mergeKeyedMap(bp.coach,rp.coach,lp.coach);planner.coach.days=mergeKeyedMap(bp.coach?.days,rp.coach?.days,lp.coach?.days)}
  planner.moods=mergeKeyedMap(bp.moods,rp.moods,lp.moods);
  if(bp.profile||rp.profile||lp.profile)planner.profile=mergeKeyedMap(bp.profile,rp.profile,lp.profile);
  const flow={...cloneSnap(rf)};

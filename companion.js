@@ -141,6 +141,7 @@
   }
   function open(input){
     if(!ready()||!input.value.trim())return;
+    if(globalThis.BreatheTalk?.handle(input))return;
     try{drafts=P.plan(input.value,{...context(),parent:input===ask?parent:""})}
     catch(e){input.setCustomValidity(e.message);input.reportValidity();input.oninput=()=>input.setCustomValidity("");return}
     if(!drafts.length)return;
@@ -150,6 +151,7 @@
   document.addEventListener("submit",e=>{
     if(e.target.id!=="ba-chat")return;
     const input=e.target.querySelector("#ba-question");
+    if(input&&ready()&&globalThis.BreatheTalk?.handle(input)){e.preventDefault();e.stopImmediatePropagation();return}
     if(!input||! /^(?:(?:hãy |giúp (?:anh|tôi|mình) )?(?:tạo|thêm|lập|đặt) |nhắc (?:anh|tôi|mình) |(?:mục tiêu|thói quen|tầm nhìn|việc)[: ])/iu.test(input.value.trim()))return;
     e.preventDefault();e.stopImmediatePropagation();open(input);
   },true);

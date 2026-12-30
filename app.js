@@ -458,6 +458,7 @@ const commands = {
     task.done = !task.done;
     if(task.done) task.completedAt=dateKey(new Date());
     else delete task.completedAt;
+    globalThis.BreatheCoach?.sync(next,task);
   }),
   "toggle-step":target=>update(next=>{
     const step = records(next,"step",target.dataset.parent).find(item=>item.id===target.dataset.id);
