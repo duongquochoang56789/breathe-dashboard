@@ -53,3 +53,36 @@ assert.throws(()=>J.create({...i,start:today,availability:{days:[],time:"07:00"}
 assert.throws(()=>J.create({...i,start:today,due:"bad",availability,tasks,busy,uid,area:"X"}));
 console.log("Journey interpretation, availability, collision checks, persistence, progress, safe rescheduling and invalid input: PASS");
 
+
+
+// Morning suggestions must not be monopolized by flexible missed Journey sessions.
+const {readFileSync}=await import("node:fs");
+const source=readFileSync(new URL("./public/flow-music.js",import.meta.url),"utf8");
+const rank=new Function("clockVN",source.slice(0,source.indexOf("\nconst FlowMusic="))+";return morningPicks;")(()=> "09:00");
+const morningNow=Date.parse("2027-01-16T08:00:00+07:00");
+const reading=J.create({title:"Đọc 12 cuốn sách",start:"2027-01-04",due:"2027-03-04",availability,uid,area:"Học tập",tasks:[],busy:[]});
+const call={id:"today-call",title:"Gọi khách",date:"2027-01-16",reminderTime:"09:00",done:false};
+const ordinary={id:"client-work",title:"Gửi báo giá",date:"2027-01-15",done:false,goalId:reading.goal.id};
+const workspace={goals:[reading.goal],tasks:[...reading.tasks,call,ordinary]};
+const original=JSON.stringify(workspace);
+const picks=rank(workspace,{log:[]},[],morningNow).picks;
+assert.ok(picks.some(p=>p.id===call.id),"Do not hide today's dated work behind flexible backlog");
+assert.ok(picks.some(p=>p.id===ordinary.id),"Do not suppress ordinary overdue work with the same goal");
+assert.ok(picks.filter(p=>reading.tasks.some(t=>t.id===p.id)).length<=1);
+assert.equal(JSON.stringify(workspace),original,"Morning selection is read-only");
+const backlogOnly={goals:[reading.goal],tasks:reading.tasks};
+assert.equal(rank(backlogOnly,{log:[]},[],morningNow).picks.length,1);
+const secondGoal=J.create({title:"Học tiếng Anh",start:"2027-01-04",due:"2027-03-04",availability,uid,area:"Học tập",tasks:[],busy:[]});
+const both={goals:[reading.goal,secondGoal.goal],tasks:[...reading.tasks,...secondGoal.tasks,call]};
+const bothPicks=rank(both,{log:[]},[],morningNow).picks;
+assert.equal(bothPicks.length,3);
+assert.equal(bothPicks[0].id,call.id);
+assert.ok(bothPicks.some(p=>reading.tasks.some(t=>t.id===p.id)));
+assert.ok(bothPicks.some(p=>secondGoal.tasks.some(t=>t.id===p.id)));
+const completed={...both,tasks:both.tasks.map(t=>t.id===call.id?{...t,done:true}:t)};
+assert.ok(!rank(completed,{log:[]},[],morningNow).picks.some(p=>p.id===call.id));
+const monday=Date.parse("2027-01-18T08:00:00+07:00");
+const sameDay=reading.tasks.find(t=>t.date==="2027-01-18");
+assert.ok(sameDay);
+assert.equal(rank(backlogOnly,{log:[]},[],monday).picks[0].id,sameDay.id);
+console.log("Morning suggestion capacity and dated work regression: PASS");
