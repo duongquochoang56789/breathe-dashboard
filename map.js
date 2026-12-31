@@ -1329,7 +1329,7 @@ function mapRenderInspector() {
         const t = next.tasks.find(item => item.id === tid);
         if (!t) return;
         t.done = !t.done;
-        if (t.done) t.completedAt=localDay();
+        if (t.done) t.completedAt = dateKey(new Date());
         else delete t.completedAt;
       });
     });

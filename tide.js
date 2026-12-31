@@ -90,7 +90,7 @@ function mergeWorkspace(base,remote,local){
  const bp=base?.planner||blankState(),rp=remote?.planner||blankState(),lp=local?.planner||blankState();
  const bf=base?.flow||blankFlow(),rf=remote?.flow||blankFlow(),lf=local?.flow||blankFlow();
  const planner={...cloneSnap(rp)};
- for(const k of ["displayName","theme","motto","letter","intro","showExamples","year","dashboard"]){
+ for(const k of ["displayName","theme","motto","letter","intro","showExamples","year"]){
   if(k in bp||k in rp||k in lp)planner[k]=mergeScalar(bp[k],rp[k],lp[k]);
  }
  planner.tasks=mergeIdArray(bp.tasks,rp.tasks,lp.tasks);
@@ -107,7 +107,7 @@ function mergeWorkspace(base,remote,local){
  planner.moods=mergeKeyedMap(bp.moods,rp.moods,lp.moods);
  if(bp.profile||rp.profile||lp.profile)planner.profile=mergeKeyedMap(bp.profile,rp.profile,lp.profile);
  const flow={...cloneSnap(rf)};
- for(const k of ["minutes","left","until","task","sessionId","sessionGoalId","quick","quickEnd"]){
+ for(const k of ["minutes","left","until","task"]){
   if(k in bf||k in rf||k in lf)flow[k]=mergeScalar(bf[k],rf[k],lf[k]);
  }
  flow.log=mergeLog(rf.log,lf.log);
@@ -335,7 +335,7 @@ function tideTick(){
  if(document.hidden)return;
  if(sToken&&!readingS&&now>=nextSpotify){readingS=true;nextSpotify=now+(flow.until?5500:15000);
  spotifyRequest("",true).catch(()=>{player={};nextSpotify=Math.max(nextSpotify,Date.now()+30000)}).finally(()=>{readingS=false;paintTide();const box=main.querySelector(".sound");if(box){box.querySelector('h3').textContent=player.title||"Nhạc tập trung";box.querySelector("p").textContent=player.note||"Chưa nhận được trạng thái.";const b=box.querySelector('[data-link="toggle"]');if(b)b.textContent=player.playing?"Tạm dừng":"Phát tiếp"}})}
- if(gToken&&!readingG&&now>=nextGoogle){readingG=true;nextGoogle=now+120000;syncGoogle().catch(()=>{tideMessage("Chưa cập nhật được lịch Google.")}).finally(()=>readingG=false)}
+ if(gToken&&!readingG&&now>=nextGoogle){readingG=true;nextGoogle=now+120000;syncGoogle().catch(()=>{agenda=snapshot;tideMessage("Chưa cập nhật được lịch Google.")}).finally(()=>readingG=false)}
  const seen=flow.alerted||[],due=tideEvents().filter(x=>(!x.id||!window.BreatheAssistantReady)&&x.at>=now-30000&&x.at-now<=600000&&!seen.includes((x.id||"google")+":"+x.at));
  if(due.length){flow.alerted=[...seen,...due.map(x=>(x.id||"google")+":"+x.at)].slice(-150);storeFlow();tideMessage(due.map(x=>x.title+" · "+clockVN(x.at)).join(" / "))}
 }
@@ -625,7 +625,7 @@ const core=(function buildAssistantCore(){
     lastView="";dialog.showModal();safeRefresh(true);get(".ba-close").focus();
   };
   get(".ba-close").onclick=()=>dialog.close();
-  dialog.addEventListener("close",()=>{if(!dialog.open&&!launch.hidden&&!editor.open)launch.focus({preventScroll:true});});
+  dialog.addEventListener("close",()=>{if(!launch.hidden&&!editor.open)launch.focus({preventScroll:true});});
   dialog.addEventListener("click",e=>{
     if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();return}
     const b=e.target.closest("button");
@@ -1008,13 +1008,13 @@ function installPersonalSpace(){
     launch.hidden=false;launch.click();if(dialog.open)begin();
   }
   launch.addEventListener("click",()=>{if(ready()&&dialog.open){firstVisit=false;landing()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;person=null;review=null;phase=0;dialog.dataset.view="home"});
+  dialog.addEventListener("close",()=>{person=null;review=null;phase=0;dialog.dataset.view="home"});
   window.addEventListener("breathe-profile",()=>{if(!ready())return;if(!dialog.open)launch.click();if(dialog.open)begin()});
   document.addEventListener("visibilitychange",welcome);
   const welcomeTimer=window.setInterval(()=>{if(!firstVisit)window.clearInterval(welcomeTimer);else welcome()},700);
 }
   installPersonalSpace();
-  dialog.addEventListener("close",()=>{if(dialog.open)return;draft=null;step=0;host.replaceChildren();dialog.classList.remove("guiding")});
+  dialog.addEventListener("close",()=>{draft=null;step=0;host.replaceChildren();dialog.classList.remove("guiding")});
 }
   installPlannerGuide();
   window.setInterval(()=>safeRefresh(true),5000);

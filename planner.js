@@ -4,10 +4,7 @@ globalThis.BreathePlanner=(()=>{
   const normalize=s=>s.normalize("NFD").replace(/\p{M}/gu,"").replace(/đ/gi,"d").toLowerCase();
   const pad=n=>String(n).padStart(2,"0");
   const clean=s=>s.trim().replace(/^[\s:.,–—-]+|[\s.,!?]+$/gu,"").replace(/\s+/g," ");
-  const durationWords={một:1,hai:2,ba:3,bốn:4,năm:5,sáu:6,bảy:7,tám:8,chín:9,mười:10};
-  const normalizeDuration=s=>s.replace(/\b(trong|sau)\s+(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(tuần|tháng|ngày)/giu,(_,a,n,u)=>a+" "+durationWords[n.toLowerCase()]+" "+u);
   function timing(input,today){
-    input=normalizeDuration(input);
     let title=input,date="",time="",invalid=false;
     const year=+today.slice(0,4);
     const day=n=>new Date(Date.parse(today+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
@@ -81,9 +78,8 @@ globalThis.BreathePlanner=(()=>{
   }
   const start=/^(?:(?:hãy|giúp (?:anh|em|tôi|mình)|(?:anh|em|tôi|mình) (?:muốn|cần)|cho (?:anh|em|tôi|mình)|tạo|thêm|lập|đặt(?= (?:cho |giúp |một |mục tiêu|thói quen|việc|lịch nhắc|nhắc))|một(?= (?:mục tiêu|thói quen|việc|công việc|thẻ tầm nhìn))|ghi lại|lên lịch|giúp|giùm)\s+)*(?:(mục tiêu|công việc|việc|task|tầm nhìn|thẻ tầm nhìn|thói quen|nhắc (?:tôi|mình|anh|em)|nhắc việc|nhắc)(?=\s|:|$)\s*(?:(?:là|cho (?:anh|em|tôi|mình))\s+)?)?[\s:–-]*/iu;
   const explicit={"mục tiêu":"goal","tầm nhìn":"vision","thẻ tầm nhìn":"vision","thói quen":"habit"};
-  const splitInput=input=>input.normalize("NFC").replace(/\s+(?:và|rồi|sau đó)\s+(?=(?:gọi |mua |nộp |gửi |viết |đi |đặt lịch |họp |chuẩn bị |kiểm tra |thanh toán |tập |đọc |làm |nhắn ))/giu,"; ").split(/[\n;]+|(?:[,.]\s+|\s+(?:và|rồi|sau đó)\s+)(?=(?:ngày mai|hôm nay|mai |sáng mai|chiều mai|tối mai|thứ [2-7]|lúc \d|\d{1,2}(?:h|:\d)|(?:thêm |tạo |đặt )?(?:nhắc |mục tiêu|thói quen|việc |công việc |tầm nhìn)|mỗi (?:ngày|sáng|tối)))/iu).map(clean).filter(Boolean);
   function plan(input,ctx){
-    const pieces=splitInput(input);
+    const pieces=input.normalize("NFC").replace(/\s+(?:và|rồi|sau đó)\s+(?=(?:gọi |mua |nộp |gửi |viết |đi |đặt lịch |họp |chuẩn bị |kiểm tra |thanh toán |tập |đọc |làm |nhắn ))/giu,"; ").split(/[\n;]+|(?:[,.]\s+|\s+(?:và|rồi|sau đó)\s+)(?=(?:ngày mai|hôm nay|mai |sáng mai|chiều mai|tối mai|thứ [2-7]|lúc \d|\d{1,2}(?:h|:\d)|(?:thêm |tạo |đặt )?(?:nhắc |mục tiêu|thói quen|việc |công việc |tầm nhìn)|mỗi (?:ngày|sáng|tối)))/iu).map(clean).filter(Boolean);
     if(pieces.length>12)throw Error("Hãy chia thành từng tin tối đa 12 mục để dễ kiểm tra.");
     let parent=ctx.parent||"",lastDate="";
     const goals=[...ctx.goals],result=[];
@@ -127,5 +123,5 @@ globalThis.BreathePlanner=(()=>{
     const key={goal:"goals",vision:"vision",habit:"habits",task:"tasks"};
     for(const d of drafts)next[key[d.kind]].push(record(d));
   }
-  return {plan,record,timing,related,append,splitInput,normalizeDuration};
+  return {plan,record,timing,related,append};
 })();

@@ -227,12 +227,13 @@ function habitsView() {
     </div>`;
 }
 function summaryView() {
-  const {n:doneTasks}=annualTasks(state.tasks,2027);
+  const yearTasks = state.tasks.filter(task=>task.date.startsWith("2027-"));
+  const doneTasks = yearTasks.filter(task=>task.done).length;
   const completeGoals = state.goals.filter(goal=>goal.steps.length && goal.steps.every(step=>step.done)).length;
   const habitDates = weekKeys();
   const habitDone = habitsCount(habitDates);
   const moodsLogged = Object.entries(state.moods).filter(([date])=>date.startsWith("2027-"));
-  return `<div class="stats">${stat(`${completeGoals}/${state.goals.length}`,"Mục tiêu hoàn thành")}${stat(doneTasks,"Việc xong trong năm")}${stat(moodsLogged.length,"Ngày ghi cảm xúc")}</div>
+  return `<div class="stats">${stat(`${completeGoals}/${state.goals.length}`,"Mục tiêu hoàn thành")}${stat(`${doneTasks}/${yearTasks.length}`,"Việc xong trong năm")}${stat(moodsLogged.length,"Ngày ghi cảm xúc")}</div>
     <div class="grid">
       <section class="card stack"><h2>Tiến độ theo mục tiêu</h2>${state.goals.length?state.goals.map(goal=>`<div><strong>${text(goal.title)}</strong>${progress(goal.steps.filter(step=>step.done).length,goal.steps.length,goal.title)}</div>`).join(""):'<p class="empty">Chưa có dữ liệu.</p>'}</section>
       <section class="card stack"><h2>Nhịp thói quen theo tuần</h2><p class="quiet">${shortDate.format(calendarDate(habitDates[0]))} – ${shortDate.format(calendarDate(habitDates[6]))}</p>
@@ -284,7 +285,6 @@ function render() {
     }
   }
   if(!retainedCover)main.innerHTML=markup;
-  if(page==="today")globalThis.BreatheDashboard?.orderHome(main,state);
   if(page==="map" && typeof mountMapView === "function") mountMapView(main);
   motionAfterRender(main,entering,page);
   if(entering) {
@@ -456,7 +456,7 @@ const commands = {
   "toggle-task":target=>update(next=>{
     const task = next.tasks.find(item=>item.id===target.dataset.id);
     task.done = !task.done;
-    if(task.done) task.completedAt=localDay();
+    if(task.done) task.completedAt=dateKey(new Date());
     else delete task.completedAt;
     globalThis.BreatheCoach?.sync(next,task);
   }),
