@@ -18,20 +18,36 @@ function storeFlow(){
  catch{alertToast("Phiên này chỉ được giữ đến khi đóng trang.")}
 }
 function leftAt(now=Date.now()){return flow.until?Math.max(0,Math.ceil((flow.until-now)/1000)):flow.left}
+function flowTotal(){return flow.quick?.seconds||flow.minutes*60}
+function canStartQuick(){return !flow.until&&!flow.quick&&flow.left===flow.minutes*60}
+function startQuick(task,minutes){
+ if(!canStartQuick()||!Number.isInteger(minutes)||minutes<2||minutes>5||!task||task.done)return false;
+ flow.quick={id:uid(),seconds:minutes*60,previous:flow.task,goalId:task.goalId||""};
+ flow.task=task.id;
+ flow.left=flow.quick.seconds;
+ flowAction("start");
+ return true;
+}
+function resetTimer(){
+ delete flow.sessionId;delete flow.sessionGoalId;
+ if(flow.quick){flow.task=flow.quick.previous;delete flow.quick}
+ flow.left=flow.minutes*60;flow.until=0;
+}
 function logFlow(now=Date.now()){
  window.FlowMusic?.sync(false);
- const seconds=flow.minutes*60-leftAt(now);
- if(seconds>0)flow.log.push({id:uid(),day:localDay(flow.until&&flow.until<=now?flow.until:now),seconds,task:flow.task});
- flow.left=flow.minutes*60;flow.until=0;
+ const seconds=flowTotal()-leftAt(now);
+ if(seconds>0)flow.log.push({id:flow.quick?.id||flow.sessionId||(flow.until?"legacy-"+flow.until+"-"+flow.minutes:uid()),goalId:flow.quick?.goalId??flow.sessionGoalId??"",day:localDay(flow.until&&flow.until<=now?flow.until:now),seconds,task:flow.task});
+ resetTimer();
  storeFlow();
 }
 function settle(now=Date.now()){
  if(flow.until && now>=flow.until){
+  if(flow.quick)flow.quickEnd={task:flow.task,seconds:flow.quick.seconds};
   logFlow(now);alertToast("Đã ghi nhận phiên tập trung.");return true;
  }return false;
 }
 function sessionCard(compact=false){
- const total=flow.minutes*60,left=leftAt(),idle=!flow.until&&flow.left===total;
+ const total=flowTotal(),left=leftAt(),idle=canStartQuick();
  const existing=state.tasks.find(t=>t.id===flow.task);
  return `<section class="card session ${compact?"compact-flow":""}">
   <div class="row"><small>TẬP TRUNG</small><span class="status-text">${flow.until?"Đang chạy":idle?"Sẵn sàng":"Đã tạm dừng"}</span></div>
@@ -58,11 +74,18 @@ function flowAction(key){
  const now=Date.now();
  const fresh=!flow.until&&flow.left===flow.minutes*60;
  if(key==="start"){
+  delete flow.quickEnd;
   if(flow.until){flow.left=leftAt(now);flow.until=0}
-  else flow.until=now+flow.left*1000;
+  else {
+    if(fresh&&!flow.sessionId){
+      const task=flow.task&&state.tasks.find(t=>t.id===flow.task);
+      flow.sessionGoalId=task?.goalId||"";
+    }
+    flow.sessionId ||= flow.quick?.id||uid();flow.until=now+flow.left*1000
+  }
  }else if(key==="reset"){
   if(!window.confirm("Bỏ thời gian chưa lưu của phiên này?"))return;
-  flow.until=0;flow.left=flow.minutes*60;
+  resetTimer();
  }else if(key==="save")logFlow(now);
  else if([15,25,45].includes(+key)&&!flow.until&&flow.left===flow.minutes*60){flow.minutes=+key;flow.left=+key*60}
  storeFlow();render();tickStudio();
@@ -75,8 +98,9 @@ function tickStudio(){
  tideTick();
  const timer=main.querySelector("#focus-clock"),face=main.querySelector(".timer-face"),pin=document.querySelector("#session-pin");
  const left=leftAt();
+ if(flow.quickEnd&&canStartQuick()&&!document.hidden)window.BreatheTalk?.finished?.();
  if(timer)timer.textContent=lengthText(left);
- face?.style.setProperty("--pct",100*(1-left/(flow.minutes*60))+"%");
+ face?.style.setProperty("--pct",100*(1-left/flowTotal())+"%");
  if(pin){pin.hidden=!flow.until&&flow.left===flow.minutes*60;pin.textContent="◷ "+lengthText(left)}
  const now=main.querySelector("#vn-time");
  if(now)now.textContent=clockVN(Date.now());
@@ -93,6 +117,7 @@ function calendarCard(){
  return `<section class="card agenda"><div class="row"><small>GIỜ VIỆT NAM</small><span>${short(day)}</span></div>
  <div id="vn-time">${clockVN(Date.now())}</div>
  <h3>Lịch hôm nay</h3><p>${ready?list.map(v=>clockVN(Math.max(start,Date.parse(v.start)))+" – "+(Date.parse(v.end)>=start+86400000?"24:00":clockVN(Date.parse(v.end)))+" · Bận").join("<br>")||"Không có khung giờ bận trong lần đọc này.":"Chưa có dữ liệu cho ngày này."}</p>
+ ${(globalThis.BreatheCoach?.calendarConflicts(state,agenda,Date.now())||[]).map(t=>`<button type="button" class="btn" style="white-space:normal;overflow-wrap:anywhere" data-conflict="${text(t.id)}">Trùng lịch · ${text(t.title)} · ${short(t.date)} ${text(t.reminderTime)} · Xem giờ khác</button>`).join("")}
  <button type="button" class="btn appointment-pill" data-link="reminders" data-next>${text(nextHint())}</button><p class="quiet">Google Calendar · ${text(agenda.source)}</p>
  <div class="flow-actions"><a class="btn" href="https://calendar.google.com/calendar/u/0/r/day" target="_blank" rel="noopener noreferrer">Mở lịch</a>
  <button class="btn" data-link="reminders">Lịch riêng</button><button class="btn" data-link="google">${gToken?"Cập nhật":"Kết nối"}</button></div></section>`;

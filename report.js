@@ -1,3 +1,28 @@
+function reportDate(raw){
+  if(typeof raw!=="string")return "";
+  if(/^\d{4}-\d\d-\d\d$/.test(raw)){
+    const ms=Date.parse(raw);
+    return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===raw?raw:"";
+  }
+  if(!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(raw))return "";
+  const ms=Date.parse(raw);
+  return Number.isFinite(ms)?new Date(ms+7*3600000).toISOString().slice(0,10):"";
+}
+function annualTasks(tasks,year){
+  const months=Array.from({length:12},(_,i)=>({label:"T"+(i+1),total:0,done:0}));
+  let onTime=0,late=0,unknown=0,legacy=0,n=0,planned=0;
+  for(const t of tasks){
+    if(!t||t.deleted||t.cancelled||t.canceled||["deleted","cancelled","canceled"].includes(t.status))continue;
+    const due=reportDate(t.date),comp=reportDate(t.completedAt);
+    if(due.startsWith(year+"-")){months[Number(due.slice(5,7))-1].total++;planned++}
+    if(!t.done)continue;
+    if(!comp){legacy++;continue}
+    if(!comp.startsWith(year+"-"))continue;
+    months[Number(comp.slice(5,7))-1].done++;n++;
+    if(!due)unknown++;else if(comp<=due)onTime++;else late++;
+  }
+  return {months,onTime,late,unknown,legacy,n,planned};
+}
 function annualReport(year) {
   const s = state || {};
   const tasks = Array.isArray(s.tasks) ? s.tasks : [];
@@ -8,25 +33,13 @@ function annualReport(year) {
   tasks.forEach(t => { if (t) { scan(t.date); scan(t.completedAt); } });
   habits.forEach(h => Object.keys((h && h.dates) || {}).forEach(scan));
   year = Number(year) || Number(s.year) || inferred || new Date().getFullYear();
-  const months = Array.from({ length: 12 }, (_, i) => ({ label: `T${i + 1}`, total: 0, done: 0 }));
-  tasks.forEach(t => {
-    if (!t || String(t.date || '').slice(0, 4) !== String(year)) return;
-    const m = Number(String(t.date).slice(5, 7)) - 1;
-    if (m >= 0 && m < 12) { months[m].total++; if (t.done) months[m].done++; }
-  });
-  const peak = Math.max(1, ...months.map(m => m.total));
-  const columns = months.map((m, i) => {
-    const totalH = Math.round(m.total / peak * 150), donePct = m.total ? Math.round(m.done / m.total * 100) : 0;
-    const tip = text(`${m.label}: ${m.done}/${m.total} nhiệm vụ hoàn thành`);
-    return `<div class="col" title="${tip}" aria-label="${tip}"><span class="val">${m.done}/${m.total}</span><div class="track"><i class="fill" style="height:${totalH}px;--d:${i * 45}"><b style="height:${donePct}%"></b></i></div><span class="mon">${m.label}</span></div>`;
-  }).join('');
-  const doneTasks = tasks.filter(t => t && t.done && (t.date||t.completedAt||"").startsWith(String(year)));
-  let onTime = 0, late = 0, unknown = 0;
-  doneTasks.forEach(t => {
-    const due = String(t.date || '').slice(0, 10), comp = String(t.completedAt || '').slice(0, 10);
-    if (!due || !comp) unknown++; else if (comp <= due) onTime++; else late++;
-  });
-  const n = doneTasks.length;
+  const {months,onTime,late,unknown,legacy,n,planned}=annualTasks(tasks,year);
+  const peak=Math.max(1,...months.flatMap(m=>[m.total,m.done]));
+  const columns=months.map((m,i)=>{
+    const tip=m.label+" · "+m.total+" đến hạn · "+m.done+" đã xong";
+    const bar=(count,color)=>`<i class="fill" style="height:${count/peak*150}px;--d:${i*45};background:${color};width:38%"></i>`;
+    return `<div class="col" title="${tip}" aria-label="${tip}"><span class="val">${m.total} · ${m.done}</span><div class="track">${bar(m.total,"#9bc9b5")}${bar(m.done,"#145842")}</div><span class="mon">${m.label}</span></div>`;
+  }).join("");
   const onPct = n ? onTime / n * 100 : 0, latePct = n ? late / n * 100 : 0;
   const donut = `<div class="donut" style="--on:${onPct.toFixed(2)}%;--late:${latePct.toFixed(2)}%"><div class="mid"><strong>${n}</strong><span>đã xong</span></div></div>`;
   const catMap = new Map();
@@ -85,8 +98,8 @@ function annualReport(year) {
 <div class="report">
 <h1>Báo cáo năm ${text(String(year))}</h1><p class="sub">Tổng hợp mục tiêu, nhiệm vụ và thói quen từ dữ liệu của bạn.</p>
 <div class="grid">
-<article class="card wide"><h2>Nhiệm vụ theo tháng <small>đã xong / tổng</small></h2><div class="month-scroll"><div class="cols" role="img" aria-label="Biểu đồ 12 tháng nhiệm vụ hoàn thành">${columns}</div></div></article>
-<article class="card"><h2>Đúng hạn &amp; trễ hạn <small>${n} nhiệm vụ đã xong</small></h2><div class="donut-wrap">${donut}<div class="legend"><span><i style="background:var(--forest)"></i>Đúng hạn <b>${onTime}</b></span><span><i style="background:var(--pink)"></i>Trễ hạn <b>${late}</b></span><span><i style="background:#dbe9e1"></i>Không rõ ngày hoàn thành <b>${unknown}</b></span></div></div></article>
+<article class="card wide"><h2>Nhiệm vụ theo tháng <small>Giờ Việt Nam</small></h2><p id="year-counts">Cột trái · ${planned} việc đến hạn — Cột phải · ${n} việc hoàn thành</p><p>Hai cột tính độc lập theo ngày hạn và ngày hoàn thành.</p>${legacy?`<p id="year-legacy">Toàn sổ có ${legacy} việc đã xong thiếu ngày hoàn thành, chưa tính vào năm nào.</p>`:""}<div class="month-scroll"><div class="cols" role="img" aria-label="Số việc đến hạn và hoàn thành theo tháng">${columns}</div></div></article>
+<article class="card"><h2>Đúng hạn &amp; trễ hạn <small>${n} nhiệm vụ đã xong</small></h2><div class="donut-wrap">${donut}<div class="legend"><span><i style="background:var(--forest)"></i>Đúng hạn <b>${onTime}</b></span><span><i style="background:var(--pink)"></i>Trễ hạn <b>${late}</b></span><span><i style="background:#dbe9e1"></i>Không có hạn hợp lệ <b>${unknown}</b></span></div></div></article>
 <article class="card"><h2>Mục tiêu theo danh mục <small>đã đạt / tổng</small></h2>${categoryRows || '<p class="empty">Chưa có mục tiêu.</p>'}</article>
 <article class="card"><h2>Mục tiêu đã đạt <small>${achieved.length}</small></h2>${goalList}</article>
 <article class="card wide"><h2>Mật độ thói quen theo tháng <small>số ngày ghi nhận</small></h2>${heatRows.length ? `<div class="heat-scroll"><div class="heat">${heatHead}${heatBody}</div></div><div class="heat-key"><span>Ít</span><i style="background:#f1f8f4"></i><i style="background:rgba(31,111,74,.4)"></i><i style="background:rgba(31,111,74,.75)"></i><i style="background:#1f6f4a"></i><span>Nhiều</span></div>` : '<p class="empty">Chưa có thói quen.</p>'}</article>

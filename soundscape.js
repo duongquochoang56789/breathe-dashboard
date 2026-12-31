@@ -85,6 +85,7 @@ function makeTrackStore(scope) {
 
 const Soundscape=(()=>{
  const scenes={shore:"Bờ biển",lake:"Hồ chiều",hero:"Bên cửa sổ"};
+ let menuOpen=false;
  let key,store,settings,tracks=[],dialog,waves,selected="",active="",seq=0,selectedTab="mix",external="",warn="",playingId="",sessionGoal="",blocked=false;
  const by=id=>document.getElementById(id);
  const defaults=()=>({scene:"shore",volume:36,enabled:true,presets:[]});
@@ -110,6 +111,9 @@ const Soundscape=(()=>{
      b.title=title;b.setAttribute("aria-label",title);
      b.querySelector("span").textContent=on?"Sóng & gió":blocked?"Chạm để nghe":"Bật âm biển";
    });
+   for(const title of document.querySelectorAll("#deck-title"))title.textContent=playingId?trackName:"Nhạc của mình";
+   for(const b of document.querySelectorAll(".mix-deck [data-mix=play]"))b.textContent=localOn?"Tạm dừng":"Phát";
+   for(const b of document.querySelectorAll(".mix-deck [data-song]"))b.setAttribute("aria-pressed",String(b.dataset.song===playingId&&localOn));
    const labels=document.querySelectorAll("[data-mix=library] span");
    for(const el of labels)el.textContent=external||((playingId&&localOn)?trackName:"Chọn bài");
    if(by("mix-transport"))by("mix-transport").textContent=localOn?"Tạm dừng":"Phát";
@@ -123,9 +127,29 @@ const Soundscape=(()=>{
    waves.play().then(()=>{blocked=false;indicators()}).catch(e=>{blocked=e.name==="NotAllowedError";indicators();if(e.name==="NotSupportedError")message("Chưa tải được âm thanh biển.")});
  }
  const waveButton=()=>`<button type="button" data-mix="waves" aria-label="Sóng và gió" aria-pressed="${!!waves&&!waves.paused}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 8q3-4 7 0t7 0q3-3 6 0M2 13q3-4 7 0t7 0q3-3 6 0M2 18q3-4 7 0t7 0q3-3 6 0"/></svg><span>${waves&&!waves.paused?"Sóng & gió":blocked?"Chạm để nghe":"Bật âm biển"}</span></button>`;
+ function deck(){
+   const title=playingId?trackName:"Nhạc của mình";
+   return `<section class="mix-deck" aria-label="Máy phát nhạc trên thiết bị">
+     <div class="vinyl" aria-hidden="true"><i></i></div>
+     <div class="mix-info"><small>NHẠC FLOW · TRÊN THIẾT BỊ</small>
+       <strong id="deck-title">${esc(title)}</strong>
+       <div class="mix-controls">
+         <button type="button" data-mix="prev" aria-label="Bài trước" ${tracks.length?"":"disabled"}>❮</button>
+         <button type="button" data-mix="play" ${tracks.length?"":"disabled"}>${localOn?"Tạm dừng":"Phát"}</button>
+         <button type="button" data-mix="next" aria-label="Bài kế" ${tracks.length?"":"disabled"}>❯</button>
+       </div>
+     </div>
+     <details id="deck-list" ${menuOpen?"open":""}><summary>Danh sách bài · ${tracks.length}</summary>
+       <div class="deck-items">${tracks.map(t=>`<button type="button" data-song="${esc(t.id)}" aria-pressed="${t.id===playingId&&localOn}">▷　${esc(t.name)}</button>`).join("")}</div>
+       <label class="deck-add">＋ Thêm nhạc từ máy<input type="file" multiple accept="audio/*" id="deck-files"></label>
+       <small>Tệp được lưu trong trình duyệt này.</small>
+       <small role="status" id="deck-status">${esc(warn)}</small>
+     </details>
+   </section>`;
+ }
  function quick(){
    if(!settings)return "";
-   return `<div class="mix-quick">${waveButton()}<button type="button" data-mix="library">♫ <span>${esc(external||(localOn?trackName:"Chọn bài"))}</span></button><button type="button" data-mix="mix">Không gian <b>＋</b></button></div>
+   return `${deck()}<div class="mix-quick">${waveButton()}<button type="button" data-mix="library">♫ <span>${esc(external||(localOn?trackName:"Chọn bài"))}</span></button><button type="button" data-mix="mix">Không gian <b>＋</b></button></div>
    ${settings.presets.length?`<div class="mix-tiles">${settings.presets.map(p=>`<button type="button" data-run="${esc(p.id)}" class="mix-tile" data-scene="${esc(p.scene)}"><span>${esc(p.name)}</span><small>▶　${p.minutes} phút</small></button>`).join("")}</div>`:""}`;
  }
  function refresh(){
@@ -173,7 +197,7 @@ const Soundscape=(()=>{
      <small>${esc(warn||"Chọn nhiều bài để phát liên tiếp. Tệp chỉ lưu trong trình duyệt này.")}</small>`;
    by("mix-input").onchange=async e=>{
      if(!e.target.files.length)return;
-     try{const added=await store.add(e.target.files);tracks=await store.list();warn="";library();if(added.length)play(added[0].id)}
+     try{const added=await store.add(e.target.files);tracks=await store.list();warn="";refresh();library();if(added.length)play(added[0].id)}
      catch(err){message(err.message)}
    };indicators();
  }
@@ -290,7 +314,7 @@ const Soundscape=(()=>{
      settings.presets=settings.presets.filter(x=>x.id!==trash);write();editorData();refresh();return;
    }
    if(remove&&confirm("Bỏ bài khỏi thư viện Breathe trên trình duyệt này?")){
-     try{await store.remove(remove);if(playingId===remove)stopLocal();tracks=await store.list();library()}
+     try{await store.remove(remove);if(playingId===remove)stopLocal();tracks=await store.list();refresh();library()}
      catch(err){message(err.message)}
      return;
    }
@@ -321,7 +345,15 @@ const Soundscape=(()=>{
    waves=new Audio("assets/waves.mp3");waves.loop=true;waves.preload="auto";
    waves.addEventListener("playing",indicators);waves.addEventListener("pause",indicators);
    build();scene(settings.scene);
-   store.list().then(list=>{tracks=list;if(dialog.open&&selectedTab==="library")library()}).catch(()=>{warn="Bộ nhớ đang bị chặn. Cho phép lưu dữ liệu trang để thêm bài."});
+   store.list().then(list=>{tracks=list;refresh();if(dialog.open&&selectedTab==="library")library()}).catch(()=>{warn="Bộ nhớ đang bị chặn. Cho phép lưu dữ liệu trang để thêm bài."});
+   document.addEventListener("toggle",e=>{if(e.target.id==="deck-list")menuOpen=e.target.open},true);
+   document.addEventListener("change",async e=>{
+     if(e.target.id!=="deck-files"||!e.target.files.length)return;
+     try{
+       await store.add(e.target.files);
+       tracks=await store.list();menuOpen=true;warn="";refresh();
+     }catch(err){warn=err.message;refresh()}
+   });
    document.addEventListener("click",click);
    const unlock=e=>{
      if(!waves.paused||!settings.enabled||document.hidden||e.target.closest?.("[data-mix=waves]"))return;

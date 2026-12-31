@@ -24,7 +24,9 @@ globalThis.BreatheVoice={
         r.onresult=e=>{
           if(active!==r)return;
           const parts=[];
-          for(let i=0;i<e.results.length;i++)parts.push(e.results[i][0].transcript.trim());
+          for(const item of Array.from(e.results)){
+            if(item.isFinal===true)parts.push(item[0].transcript.trim());
+          }
           const result=parts.join(" ").trim();if(last!==result){last=result;onText(result)}
         };
         r.onerror=e=>{

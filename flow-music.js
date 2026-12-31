@@ -21,8 +21,8 @@ function morningPicks(planner, flow, events, now = Date.now()) {
   const evs = (Array.isArray(events) ? events : []).filter(e => e && Number.isFinite(e.at) && e.at > now && key(e.at)===today);
   const nextAt = evs.length ? Math.min(...evs.map(e => e.at)) : null;
   const goalMap = new Map(goals.map(g => [g.id, g]));
-  const flowSecs = new Map();
-  for (const l of logs) if (l && toDay(l.day) === yesterday && l.task != null && Number(l.seconds) > 0) flowSecs.set(l.task, (flowSecs.get(l.task) || 0) + Number(l.seconds));
+  const flowSecs = new Map(),taskGoals=new Map(tasks.filter(Boolean).map(t=>[t.id,t.goalId||""]));
+  for (const l of logs) if (l && toDay(l.day) === yesterday && l.task != null && l.goalId===taskGoals.get(l.task) && Number(l.seconds) > 0) flowSecs.set(l.task, (flowSecs.get(l.task) || 0) + Number(l.seconds));
   const dueAt = (t) => {
     const d = toDay(t.date);
     if (!d || dayNo(d) > todayNo) return Infinity;
@@ -49,10 +49,16 @@ function morningPicks(planner, flow, events, now = Date.now()) {
     if(g)score+=8;
     const due = dueAt(t);
     if (nextAt != null && due > now && due <= nextAt) { score += 60; reason = "Trước lịch hẹn "+clockVN(nextAt); }
-    ranked.push({ id: t.id, title: t.title, reason, score, i });
+    const missed = diff > 0 && !!t.coachStep;
+    if (missed) {
+      score = 20 - Math.min(diff, 10);
+      reason = "Buổi đã lỡ · xem lại khi hỏi thăm";
+    }
+    ranked.push({ id: t.id, title: t.title, reason, score, i, missed });
   });
   ranked.sort((a, b) => b.score - a.score || a.i - b.i);
-  return { picks: ranked.slice(0, 3).map(({ id, title, reason }) => ({ id, title, reason })), nextAt };
+  const firstMissed = ranked.find(t => t.missed);
+  return { picks: ranked.filter(t => !t.missed || t === firstMissed).slice(0, 3).map(({ id, title, reason }) => ({ id, title, reason })), nextAt };
 }
 
 const FlowMusic=(()=>{

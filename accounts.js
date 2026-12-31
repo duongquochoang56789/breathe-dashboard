@@ -111,16 +111,25 @@ function googleSignIn(){
  callback:r=>{if(gen!==authGeneration)return;if(!r.access_token){alertToast("Google chưa cấp quyền.");return}gToken=r.access_token;accountAction("google")},
  error_callback:()=>alertToast("Đăng nhập Google chưa hoàn tất.")}).requestAccessToken();
 }
+let calendarRequest=0;
 async function syncGoogle(){
+ const ticket=++calendarRequest;
  const gen=authGeneration,from=localDay(),to=offsetDate(from,7);
+ try{
  const resp=await fetch("https://www.googleapis.com/calendar/v3/freeBusy",{method:"POST",headers:{Authorization:"Bearer "+gToken,"Content-Type":"application/json"},body:JSON.stringify({items:[{id:"primary"}],timeMin:from+"T00:00:00+07:00",timeMax:to+"T00:00:00+07:00",timeZone:"Asia/Ho_Chi_Minh"})});
- if(gen!==authGeneration)return;
- if(resp.status===401){gToken="";agenda=snapshot;render();throw Error("Google đã hết phiên. Hãy kết nối lại.")}
+ if(gen!==authGeneration||ticket!==calendarRequest)return;
+ if(resp.status===401){gToken="";throw Error("Google đã hết phiên. Hãy kết nối lại.")}
  if(!resp.ok)throw Error("Chưa cập nhật được lịch.");
  const data=(await resp.json()).calendars?.primary;
- if(!Array.isArray(data?.busy)||data.errors?.length)throw Error("Không đọc được lịch chính.");
- if(gen!==authGeneration)return;
- agenda={from,to,busy:data.busy,source:"Đọc lúc "+clockVN(Date.now())+" · "+short(from)};
+ if(!Array.isArray(data?.busy)||data.errors?.length||data.busy.some(b=>!(Date.parse(b?.end)>Date.parse(b?.start))))throw Error("Không đọc được lịch chính.");
+ if(gen!==authGeneration||ticket!==calendarRequest)return;
+ agenda={checked:true,from,to,busy:data.busy,source:"Đã kiểm tra "+short(from)+" – "+short(offsetDate(to,-1))+" · "+clockVN(Date.now())};
+ }catch(error){
+   if(gen!==authGeneration||ticket!==calendarRequest)return;
+   agenda={checked:false,from:"",to:"",busy:[],source:"Cập nhật lỗi · chưa biết lịch bận"};
+   if(route()==="summary")render();
+   throw error;
+ }
  if(route()==="summary")render();
 }
 async function accountAction(key){
