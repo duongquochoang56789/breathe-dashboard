@@ -9,7 +9,7 @@ REMOTE_URL=$(git -C "$APP_DIR" remote get-url origin)
 
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/breathe-pages.XXXXXX")
 cleanup() {
-  rm -rf "$TMP_DIR"
+  python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "$TMP_DIR"
 }
 trap cleanup EXIT
 
